@@ -1577,7 +1577,7 @@ function calibSheet(){
 /* ---------- Boot ---------- */
 /* ---------- التحديث التلقائي ----------
    عند فتح التطبيق أو الرجوع إليه نتحقق من رقم الإصدار المنشور؛ إن تغيّر نعيد التحميل (العمل محفوظ تلقائياً). */
-const APP_VERSION='2026.12.07-2130';
+const APP_VERSION='2026.12.07-2215';
 let lastVerCheck=0;
 function aboutHtml(){
   const ver=APP_VERSION.startsWith('__')?'':APP_VERSION;let src='',app='',why='',bundled=false;
@@ -1617,7 +1617,13 @@ async function checkUpdate(){
     if(a&&a.code&&a.url&&c&&c.n<a.code&&!verSkip.has('a'+a.code)){verSkip.add('a'+a.code);whenIdle(()=>appUpdateSheet(a,c.s))}
   }catch(e){}
 }
-function announceUpdated(){try{const v=localStorage.getItem('waraqa-updated');if(v&&v===APP_VERSION){localStorage.removeItem('waraqa-updated');setTimeout(()=>toast('تم تحديث ورقة إلى الإصدار '+ltr(v),3500),900)}}catch(e){}}
+/* أول فتح لإصدار جديد (حتى لو حُمِّل مباشرة من الموقع دون نافذة «يتوفر تحديث»): نافذة «تم تحديث ورقة» بما الجديد */
+async function announceUpdated(){try{if(APP_VERSION.startsWith('__'))return;const seen=localStorage.getItem('waraqa-seen');localStorage.removeItem('waraqa-updated');
+  localStorage.setItem('waraqa-seen',APP_VERSION);if(!seen||seen===APP_VERSION)return;
+  let notes=null;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(r.ok){const j=await r.json();if(j.v===APP_VERSION)notes=j.notes}}catch(e){}
+  whenIdle(()=>openSheet('تم تحديث ورقة',`الإصدار ${ltr(APP_VERSION)}`,`${verNotes(notes)}<div class="actions"><button class="btn primary" id="uOk">حسناً</button></div>`,bd=>{bd.querySelector('#uOk').onclick=closeSheet}))}catch(e){}}
+// داخل تطبيق أندرويد لا يصل حدث الرجوع للصفحة دائماً، فنفحص دورياً أيضاً وعند عودة التركيز أو الاتصال
+setInterval(checkUpdate,180000);window.addEventListener('focus',checkUpdate);window.addEventListener('online',checkUpdate);window.addEventListener('pageshow',checkUpdate);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 async function boot(){
   initChrome();announceUpdated();setTimeout(checkUpdate,1500);
