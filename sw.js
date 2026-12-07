@@ -35,6 +35,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return; // الخطوط من Google تُترك للمتصفح
+  if (url.pathname.endsWith('version.json')) return; // فحص التحديث يذهب للشبكة دائماً
   const heavy = HEAVY.some(h => url.pathname.endsWith(h.slice(1)));
   if (heavy) {
     e.respondWith((async () => {

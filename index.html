@@ -889,7 +889,7 @@ function menuSheet(){
    <div class="toggle${ui.priv?' on':''}" id="mPriv"><div class="tx"><b>جلسة خاصة</b><span>لا يُحفظ أي مستمسك على هذا الجهاز، وتُمسح الصور عند إغلاق الصفحة</span></div><div class="sw"></div></div>
    <div class="list"><button class="row" id="mWipe"><span class="ic" style="background:#F6DCD5;color:#B9432B">${ic('shield')}</span><span class="tx"><b>مسح كل الصور وبدء مشروع جديد</b><span>يحذف الصور من الصفحة والذاكرة وسجل التراجع ومن الجهاز</span></span></button></div>
    <div class="group-t">المظهر</div><div class="seg"><button data-t="system" class="${th==='system'?'on':''}">تلقائي</button><button data-t="light" class="${th==='light'?'on':''}">فاتح</button><button data-t="dark" class="${th==='dark'?'on':''}">داكن</button></div>
-   <p class="note">المعالجة كلها داخل جهازك، ولا تُرسل الصور إلى أي خادم.</p>`,b=>{
+   <p class="note">المعالجة كلها داخل جهازك، ولا تُرسل الصور إلى أي خادم.</p>${APP_VERSION.startsWith('__')?'':`<p class="note">الإصدار <bdi dir="ltr">${APP_VERSION}</bdi></p>`}`,b=>{
     b.querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{ui.theme=x.dataset.t;applyTheme();saveSettings();menuSheet()});
     $('#mCal').onclick=calibSheet;$('#mExp').onclick=exportProject;$('#mImp').onclick=()=>{$('#projInput').value='';$('#projInput').click()};
     $('#mPriv').onclick=async()=>{ui.priv=!ui.priv;
@@ -1575,8 +1575,22 @@ function calibSheet(){
 }
 
 /* ---------- Boot ---------- */
+/* ---------- التحديث التلقائي ----------
+   عند فتح التطبيق أو الرجوع إليه نتحقق من رقم الإصدار المنشور؛ إن تغيّر نعيد التحميل (العمل محفوظ تلقائياً). */
+const APP_VERSION='2026.12.07-1443';
+let lastVerCheck=0;
+async function checkUpdate(){
+  if(APP_VERSION.startsWith('__')||!/^https:/.test(location.protocol)||inClaude())return;
+  if(Date.now()-lastVerCheck<30000)return;lastVerCheck=Date.now();
+  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const {v}=await r.json();
+    if(!v||v===APP_VERSION)return;
+    const busy=()=>document.querySelector('.st')||$('#editor').classList.contains('show')||$('#sheet').classList.contains('show');
+    if(busy()){toast('يتوفر تحديث، سيُطبَّق عند إغلاق النافذة الحالية');const iv=setInterval(()=>{if(!busy()){clearInterval(iv);location.reload()}},1500);return}
+    toast('جارٍ تحديث ورقة…');setTimeout(()=>location.reload(),600)}catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 async function boot(){
-  initChrome();
+  initChrome();setTimeout(checkUpdate,1500);
   // العمل بلا إنترنت عند الاستضافة على موقع (لا داخل Claude ولا من ملف محلي)
   try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!inClaude()&&!/claude|anthropic|androidplatform/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
   Proc.init().then(ok=>{window.__workerOk=ok});
