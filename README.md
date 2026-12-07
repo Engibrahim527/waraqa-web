@@ -4,7 +4,7 @@
 
 يفتحها تطبيق أندرويد مباشرة، فيصل كل تحديث يُنشر هنا إلى المستخدمين دون إعادة تثبيت. ملف `sw.js` يحفظ الواجهة ومحرك الاستوديو داخل الهاتف ليعمل بلا إنترنت.
 
-محرك الاستوديو ونماذجه (ومنها `studio/models/multi.tflite`، نموذج selfie_multiclass_256x256 لفصل الشخص والشعر) من MediaPipe (Google) بترخيص Apache 2.0، انظر `studio/LICENSE-mediapipe.txt`.
+محرك الاستوديو من MediaPipe (Google) بترخيص Apache 2.0، انظر `studio/LICENSE-mediapipe.txt`. فصل الشخص عن الخلفية بنموذج MODNet (Apache 2.0) عبر ONNX Runtime Web (MIT)، انظر `studio/LICENSES-third-party.txt`.
 
 ## نشر تحديث
 
