@@ -1577,7 +1577,7 @@ function calibSheet(){
 /* ---------- Boot ---------- */
 /* ---------- التحديث التلقائي ----------
    عند فتح التطبيق أو الرجوع إليه نتحقق من رقم الإصدار المنشور؛ إن تغيّر نعيد التحميل (العمل محفوظ تلقائياً). */
-const APP_VERSION='2026.12.07-1501';
+const APP_VERSION='2026.12.07-1630';
 let lastVerCheck=0;
 function aboutHtml(){
   const ver=APP_VERSION.startsWith('__')?'':APP_VERSION;let src='',app='',why='',bundled=false;
@@ -1586,18 +1586,41 @@ function aboutHtml(){
   else if(location.hostname.includes('androidplatform'))bundled=true;
   src=bundled?'نسخة مضمَّنة في التطبيق (لا تتحدّث)':/github\.io$/.test(location.hostname)?'من الموقع (تتحدّث تلقائياً)':location.protocol==='file:'||location.protocol==='content:'?'ملف محلي (لا يتحدّث)':'';
   return `<div class="group-t">عن التطبيق</div><div class="list"><div class="row" style="cursor:default"><span class="ic">${ic('info')}</span><span class="tx"><b>الإصدار <bdi dir="ltr">${ver||'—'}</bdi>${app?` · التطبيق <bdi dir="ltr">${esc(app)}</bdi>`:''}</b><span>${src}${why?`، السبب: ${esc(why)}`:''}</span></span></div>${bundled&&B&&B.retryRemote?`<button class="row" id="mRetry"><span class="ic">${ic('reset')}</span><span class="tx"><b>الاتصال بالموقع الآن</b><span>لتحميل آخر تحديث</span></span></button>`:''}</div>`}
+/* رسائل التحديث:
+   - تحديث الواجهة (version.json → v): نافذة «يتوفر تحديث جديد» مع «تحديث الآن» أو «لاحقاً»، وبعد التحديث رسالة «تم التحديث».
+   - تحديث تطبيق أندرويد نفسه (version.json → app.code): نافذة «يتوفر إصدار جديد من التطبيق» مع رابط التنزيل.
+   «لاحقاً» يؤجّل السؤال عن الإصدار نفسه حتى الفتح التالي للتطبيق. */
+const verSkip=new Set();
+const ltr=v=>'\u2066'+v+'\u2069';
+function verNotes(n){if(!n)return'';const a=Array.isArray(n)?n:[n];return `<div class="list" style="margin-top:4px">${a.map(t=>`<div class="row" style="cursor:default"><span class="ic">${ic('info')}</span><span class="tx"><span>${esc(String(t))}</span></span></div>`).join('')}</div>`}
+function updBusy(){return !!(document.querySelector('.st')||$('#editor').classList.contains('show')||$('#sheet').classList.contains('show'))}
+function whenIdle(fn){if(!updBusy())return fn();const iv=setInterval(()=>{if(!updBusy()){clearInterval(iv);fn()}},1500)}
+function webUpdateSheet(info){
+  openSheet('يتوفر تحديث جديد لورقة',`الإصدار ${ltr(info.v)}، عملك محفوظ ولن يضيع`,
+    `${verNotes(info.notes)}<div class="actions"><button class="btn primary" id="uNow">تحديث الآن</button><button class="btn ghost" id="uLater">لاحقاً</button></div>`,b=>{
+    b.querySelector('#uNow').onclick=()=>{try{localStorage.setItem('waraqa-updated',info.v)}catch(e){}closeSheet();toast('جارٍ تحديث ورقة…');setTimeout(()=>location.reload(),400)};
+    b.querySelector('#uLater').onclick=()=>{verSkip.add('w'+info.v);closeSheet();toast('سيُطبَّق التحديث عند فتح ورقة مرة أخرى')};
+  })}
+function appUpdateSheet(a,cur){
+  openSheet('يتوفر إصدار جديد من تطبيق ورقة',`الإصدار ${ltr(a.name||a.code)}، ونسختك الحالية ${ltr(cur)}`,
+    `${verNotes(a.notes)}<p style="margin:12px 2px 0;color:var(--ink-2,inherit);font-size:14px;line-height:1.7">نزّل الملف ثم افتحه وثبّته فوق النسخة الحالية، ولن تفقد شيئاً من عملك.</p><div class="actions"><button class="btn primary" id="aGet">تنزيل التحديث</button><button class="btn ghost" id="aLater">لاحقاً</button></div>`,b=>{
+    b.querySelector('#aGet').onclick=()=>{closeSheet();const l=document.createElement('a');l.href=a.url;l.target='_blank';l.rel='noopener';document.body.appendChild(l);l.click();l.remove()};
+    b.querySelector('#aLater').onclick=()=>{verSkip.add('a'+a.code);closeSheet()};
+  })}
+function appCode(){try{const B=window.AndroidBridge;const v=B&&B.appVersion?B.appVersion():'';const m=/(\d+)\s*$/.exec(v||'');return m?{n:+m[1],s:v}:null}catch(e){return null}}
 async function checkUpdate(){
   if(APP_VERSION.startsWith('__')||!/^https:/.test(location.protocol)||inClaude())return;
   if(Date.now()-lastVerCheck<30000)return;lastVerCheck=Date.now();
-  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const {v}=await r.json();
-    if(!v||v===APP_VERSION)return;
-    const busy=()=>document.querySelector('.st')||$('#editor').classList.contains('show')||$('#sheet').classList.contains('show');
-    if(busy()){toast('يتوفر تحديث، سيُطبَّق عند إغلاق النافذة الحالية');const iv=setInterval(()=>{if(!busy()){clearInterval(iv);location.reload()}},1500);return}
-    toast('جارٍ تحديث ورقة…');setTimeout(()=>location.reload(),600)}catch(e){}
+  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const info=await r.json();
+    if(info.v&&info.v!==APP_VERSION&&!verSkip.has('w'+info.v)){verSkip.add('w'+info.v);whenIdle(()=>webUpdateSheet(info));return}
+    const a=info.app,c=appCode();
+    if(a&&a.code&&a.url&&c&&c.n<a.code&&!verSkip.has('a'+a.code)){verSkip.add('a'+a.code);whenIdle(()=>appUpdateSheet(a,c.s))}
+  }catch(e){}
 }
+function announceUpdated(){try{const v=localStorage.getItem('waraqa-updated');if(v&&v===APP_VERSION){localStorage.removeItem('waraqa-updated');setTimeout(()=>toast('تم تحديث ورقة إلى الإصدار '+ltr(v),3500),900)}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 async function boot(){
-  initChrome();setTimeout(checkUpdate,1500);
+  initChrome();announceUpdated();setTimeout(checkUpdate,1500);
   // العمل بلا إنترنت عند الاستضافة على موقع (لا داخل Claude ولا من ملف محلي)
   try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!inClaude()&&!/claude|anthropic|androidplatform/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
   Proc.init().then(ok=>{window.__workerOk=ok});
