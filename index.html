@@ -97,6 +97,9 @@ main.desk{flex:1;overflow:auto;overscroll-behavior:contain;padding:18px 16px 170
 .el .h{position:absolute;width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid var(--clay);display:none;touch-action:none;z-index:3}
 .el.sel .h{display:block}
 .el .h-rs{left:-11px;bottom:-11px;cursor:nesw-resize}
+.el .h-del{right:-13px;top:-13px;width:28px;height:28px;background:#C6513A;border:2px solid #fff;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.el .h-del::before,.el .h-del::after{content:"";position:absolute;left:50%;top:50%;width:12px;height:2px;background:#fff;border-radius:2px;transform:translate(-50%,-50%) rotate(45deg)}
+.el .h-del::after{transform:translate(-50%,-50%) rotate(-45deg)}
 .el.locked .h-rs{display:none}
 .el .h-rs::after{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--clay)}
 .slot{position:absolute;inset:0;border:1.5px dashed #C6613F;background:repeating-linear-gradient(135deg,rgba(198,97,63,.045) 0 8px,rgba(198,97,63,.09) 8px 16px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;direction:rtl;color:#9C4A2E;padding:4px;gap:.25em;overflow:hidden}
@@ -124,7 +127,7 @@ main.desk{flex:1;overflow:auto;overscroll-behavior:contain;padding:18px 16px 170
 .selbar button.danger{color:#B9432B}
 .selbar .dims{display:flex;flex-direction:column;justify-content:center;padding:0 10px;border-inline-end:1px solid var(--line);margin-inline-end:4px;min-width:70px;flex:none}
 .selbar .dims b{font-size:13px;font-weight:600;white-space:nowrap}
-@media (max-width:430px){.selbar .dims span{display:none}.selbar .dims{min-width:0;padding:0 8px}.selbar button{min-width:42px}}
+@media (max-width:430px){.selbar .dims span{display:none}.selbar .dims{min-width:0;padding:0 6px}.selbar .dims b{font-size:12px}.selbar button{min-width:40px;font-size:11px;padding:6px 2px 4px}}
 .selbar .dims span{font-size:11px;color:var(--ink-3);white-space:nowrap}
 
 /* Sheets */
@@ -536,7 +539,7 @@ function elNode(e,flag){
     const fs=Math.max(8,Math.min(15,Math.min(e.w,e.h)*S*0.11));
     d.innerHTML=`<div class="slot" style="font-size:${fs}px"><span class="pl">+</span><span class="nm">${esc(e.label)}</span><span class="sz">${e.side?(e.side==='front'?'الوجه الأمامي':'الوجه الخلفي')+'<br>':''}<bdi dir="ltr">${fmt(e.w)} × ${fmt(e.h)}</bdi> مم</span></div>`;
   }else{const m=images.get(e.img);const im=document.createElement('img');im.alt='';if(m)im.src=m.src;im.draggable=false;d.appendChild(im)}
-  d.insertAdjacentHTML('beforeend','<span class="h h-rs"></span><span class="size-tag"></span>');
+  d.insertAdjacentHTML('beforeend','<span class="h h-rs"></span><span class="h h-del" role="button" aria-label="حذف"></span><span class="size-tag"></span>');
   place(d,e);bindEl(d,e.id);return d;
 }
 function place(d,e){d.style.width=e.w*S+'px';d.style.height=e.h*S+'px';d.style.left=(e.cx-e.w/2)*S+'px';d.style.top=(e.cy-e.h/2)*S+'px';d.style.transform=`rotate(${e.rot}deg)`;
@@ -551,6 +554,7 @@ function bindEl(d,id){
   d.addEventListener('pointerdown',ev=>{
     if(ev.button>0)return;ev.stopPropagation();ev.preventDefault();
     const e=getEl(id);if(!e)return;
+    if(ev.target.classList.contains('h-del')){if(ev.pointerType!=='mouse')swallowNextClick();deleteEl(id);return}
     const pg=d.parentElement;setActive(+pg.dataset.idx);
     const wasSel=sel===id;if(!wasSel)select(id);
     const rect=pg.getBoundingClientRect();
@@ -593,12 +597,13 @@ function updSelbar(){
   const [bw,bh]=bbox(e);const isImg=e.type==='image';const dpi=effDpi(e);
   const sub=dpi<150?'<span style="color:#B9432B">دقة منخفضة</span>':synced(e)?'<span>مربوط بالوجه الآخر</span>':`<span>${esc(e.label||'صورة')}</span>`;
   const html=`<div class="dims"><b><bdi dir="ltr">${fmt(bw)} × ${fmt(bh)}</bdi> مم</b>${sub}</div>
+   <button data-a="del" class="danger">${ic('trash')}حذف</button>
    ${isImg?`<button data-a="edit">${ic('crop')}تعديل</button>`:`<button data-a="fill">${ic('camera')}تصوير</button>`}
    <button data-a="size">${ic('size')}المقاس</button>
    <button data-a="rot">${ic('rotate')}تدوير</button>
    <button data-a="dup">${ic('copy')}تكرار</button>
    <button data-a="lock">${ic(e.locked?'lock':'unlock')}${e.locked?'مقفل':'حر'}</button>
-   <button data-a="del" class="danger">${ic('trash')}حذف</button>`;
+`;
   if(bar.dataset.k!==html){bar.innerHTML=html;bar.dataset.k=html}
   bar.classList.add('show');
 }

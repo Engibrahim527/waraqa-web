@@ -34,14 +34,6 @@ export const SPECS=[
 export function makeCustomSpec(c){const h=+c.h,w=+c.w;const a=+c.hmin||Math.round(h*.6),b=+c.hmax||Math.round(h*.75);
   return {id:c.id||('c_'+Math.random().toString(36).slice(2,8)),g:-1,name:c.name||'مقاس مخصص',w,h,head:[Math.min(a,b),Math.max(a,b)],tgt:(a+b)/2,bg:c.bg||'#FFFFFF',custom:true}}
 const BGS=[['#FFFFFF','أبيض'],['#F3F3F1','أبيض مطفي'],['#E6E6E6','رمادي فاتح'],['#D8E7F6','أزرق فاتح'],['#3C7BD6','أزرق'],['#D23C3C','أحمر']];
-const SUITS=[
- {id:'none',name:'بدون'},
- {id:'black',name:'بدلة سوداء',jacket:['#26282c','#121316'],tie:['#1f3a6b','#14264a'],shirt:true},
- {id:'navy',name:'بدلة كحلية',jacket:['#25324d','#141c2e'],tie:['#8e1d24','#5e1117'],shirt:true},
- {id:'grey',name:'بدلة رمادية',jacket:['#5a5d63','#36383c'],tie:['#1b1c1f','#0c0c0e'],shirt:true},
- {id:'blazer',name:'سترة بلا ربطة',jacket:['#1d1e22','#0e0f11'],shirt:true,open:true},
- {id:'shirt',name:'قميص أبيض',shirtOnly:true,tie:['#1f3a6b','#14264a']}
-];
 
 /* ---------- المحرك ---------- */
 let enginePromise=null;
@@ -123,6 +115,7 @@ async function analyze(img,E,onStep){
   let M=null;
   if(E&&!A.aiErr){onStep&&onStep('جارٍ فصل الخلفية…');await pause();
     let p=null,hh=null;try{p=segCopy(E.selfie,low,0);hh=segCopy(E.hair,low,-1)}catch(err){console.warn(err);A.aiErr=err}
+    if(hh&&hh.w===lw&&hh.h===lh)A.hairLow={data:hh.data.slice(),w:lw,h:lh};
     if(p&&p.w===lw&&p.h===lh){M=p.data;if(hh&&hh.w===lw&&hh.h===lh){for(let i=0;i<M.length;i++)if(hh.data[i]>M[i])M[i]=hh.data[i]}}}
   A.hasMatte=!!M;
   if(M){await pause();matte(A,M,ld,lw,lh)}
@@ -249,52 +242,51 @@ function beautify(A,out,b){
   for(let y=0;y<bh;y++)for(let x=0;x<bw;x++){const i=y*bw+x,j=((by+y)*W+bx+x)*4;out[j]=ch[0][i]*255;out[j+1]=ch[1][i]*255;out[j+2]=ch[2][i]*255}
 }
 
-/* ---------- البدلة (رسم متجهي) ----------
-   الإحداثيات: الأصل عند منتصف قاعدة الرقبة، عرض الرقبة 200 وحدة، الكتفان نحو ±440، والسترة تمتد إلى الأسفل. */
-let weave=null;
-function fabric(g){if(!weave){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');const d=x.createImageData(64,64);
-  for(let i=0;i<64*64;i++){const y=(i/64)|0,xx=i%64;const v=128+((xx+y)%4<2?10:-10)+(Math.random()-.5)*26;d.data[i*4]=d.data[i*4+1]=d.data[i*4+2]=v;d.data[i*4+3]=255}x.putImageData(d,0,0);weave=c}
-  return g.createPattern(weave,'repeat')}
-function drawSuit(g,style){
-  if(!style||style.id==='none')return;
-  const lg=(stops,x0,y0,x1,y1)=>{const l=g.createLinearGradient(x0,y0,x1,y1);stops.forEach(s=>l.addColorStop(s[0],s[1]));return l};
-  const path=pts=>{g.beginPath();pts.forEach((p,i)=>{if(p.length===2)i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]);else if(p.length===4)g.quadraticCurveTo(p[0],p[1],p[2],p[3]);else g.bezierCurveTo(p[0],p[1],p[2],p[3],p[4],p[5])});g.closePath()};
-  const texture=(alpha)=>{g.save();g.globalAlpha=alpha;g.globalCompositeOperation='overlay';g.fillStyle=fabric(g);g.fillRect(-700,-100,1400,1800);g.restore()};
-  const torso=[[-98,0],[-170,8,-330,26,-460,58],[-520,76,-548,140,-556,250],[-570,1600],[570,1600],[556,250],[548,140,520,76,460,58],[330,26,170,8,98,0],[0,24,-98,0]];
-  // القميص
-  g.save();path(style.shirtOnly?torso:[[-96,4],[96,4],[0,610]]);g.fillStyle=lg([[0,'#fbfbfc'],[.5,'#eef0f3'],[1,'#dfe2e7']],0,0,0,700);g.fill();g.clip();
-  g.fillStyle=lg([[0,'rgba(0,0,0,.18)'],[1,'rgba(0,0,0,0)']],0,0,0,110);g.fillRect(-600,0,1200,110);
-  if(style.shirtOnly){g.fillStyle=lg([[0,'rgba(0,0,0,.14)'],[.25,'rgba(0,0,0,0)'],[.75,'rgba(0,0,0,0)'],[1,'rgba(0,0,0,.14)']],-520,0,520,0);g.fillRect(-600,0,1200,1600);
-    g.strokeStyle='rgba(0,0,0,.10)';g.lineWidth=3;g.beginPath();g.moveTo(-16,150);g.lineTo(-16,1600);g.moveTo(16,150);g.lineTo(16,1600);g.stroke();
-    g.fillStyle='#d4d7dc';for(const y of [330,560,790]){g.beginPath();g.arc(0,y,8,0,7);g.fill()}}
-  texture(.05);g.restore();
-  // ربطة العنق
-  if(style.tie&&!style.open){const [t0,t1]=style.tie;g.save();
-    path([[-30,50],[30,50],[22,116],[-22,116]]);g.fillStyle=lg([[0,t0],[1,t1]],0,50,0,116);g.fill();
-    g.fillStyle='rgba(0,0,0,.25)';g.beginPath();g.moveTo(-22,116);g.lineTo(22,116);g.lineTo(18,124);g.lineTo(-18,124);g.fill();
-    path([[-21,118],[21,118],[44,440],[0,505],[-44,440]]);g.fillStyle=lg([[0,t1],[.45,t0],[.55,t0],[1,t1]],-44,0,44,0);g.fill();g.clip();
-    g.strokeStyle='rgba(255,255,255,.08)';g.lineWidth=9;for(let k=-500;k<700;k+=44){g.beginPath();g.moveTo(-60,k);g.lineTo(60,k+64);g.stroke()}
-    texture(.08);g.restore()}
-  // الياقة
-  for(const s of [1,-1]){g.save();path([[s*-98,-40],[s*-112,8,s*-104,30],[s*-52,176],[s*-34,150,s*-14,96],[s*-4,58],[s*-40,8,s*-64,-12]]);
-    g.fillStyle=lg([[0,'#ffffff'],[1,'#e4e7eb']],s*-100,0,s*-20,170);g.shadowColor='rgba(0,0,0,.22)';g.shadowBlur=14;g.shadowOffsetY=6;g.fill();
-    g.shadowColor='transparent';g.strokeStyle='rgba(0,0,0,.13)';g.lineWidth=2;g.stroke();g.restore()}
-  if(style.shirtOnly)return;
-  // السترة
-  const [j0,j1]=style.jacket;
-  for(const s of [1,-1]){
-    const panel=[[s*-100,10],[s*-170,16,s*-330,32,s*-460,62],[s*-520,80,s*-548,144,s*-556,254],[s*-570,1600],[0,1600],[0,640]];
-    g.save();path(panel);g.fillStyle=lg([[0,j0],[.5,j0],[1,j1]],s*-60,0,s*-520,0);g.fill();g.clip();
-    g.fillStyle=lg([[0,'rgba(255,255,255,.10)'],[1,'rgba(255,255,255,0)']],0,60,0,380);g.fillRect(-600,0,1200,380);
-    g.fillStyle=lg([[0,'rgba(0,0,0,0)'],[1,'rgba(0,0,0,.28)']],0,700,0,1500);g.fillRect(-600,700,1200,900);
-    texture(.10);g.restore();
-    const lap=[[s*-100,10],[s*-150,30,s*-168,90,s*-182,250],[s*-226,266],[s*-198,318],[s*-120,440,s*-48,560,0,640],[s*-50,330,s*-100,10]];
-    g.save();path([[s*-100,10],[s*-150,30,s*-168,90,s*-182,250],[s*-226,266],[s*-198,318],[s*-120,440,s*-48,560,0,640],[s*-98,10]]);
-    g.fillStyle=lg([[0,j1],[.6,j0],[1,j0]],s*-210,0,s*-20,0);g.shadowColor='rgba(0,0,0,.35)';g.shadowBlur=18;g.shadowOffsetX=s*-6;g.fill();g.shadowColor='transparent';
-    g.clip();g.strokeStyle='rgba(255,255,255,.14)';g.lineWidth=5;g.beginPath();g.moveTo(s*-104,12);g.lineTo(s*-6,640);g.stroke();texture(.10);g.restore();
-  }
-  g.save();for(const y of [720,890]){const r=g.createRadialGradient(4,y-3,2,6,y,14);r.addColorStop(0,'rgba(255,255,255,.18)');r.addColorStop(1,'rgba(0,0,0,.65)');g.fillStyle=r;g.beginPath();g.arc(6,y,13,0,7);g.fill()}g.restore();
+/* ---------- الملابس من صور حقيقية ----------
+   قالب الملابس يُقتطع من صورة حقيقية لشخص يرتدي بدلة: يُحذف الرأس، وتُحذف بشرة الرقبة بمطابقة لون البشرة،
+   ويُحفظ موضع قاعدة الرقبة وعرض الوجه. عند التركيب يُطابَق موضع الرقبة ويُكبَّر حسب نسبة عرض الوجهين،
+   ويُخفى جسم الشخص الأصلي تحت خط الياقة حتى لا تظهر ملابسه القديمة من الأطراف. */
+const OUT_DB={db:null,async open(){if(this.db)return this.db;this.db=await new Promise(res=>{try{const r=indexedDB.open('waraqa-outfits',1);
+    r.onupgradeneeded=()=>r.result.createObjectStore('o',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}});return this.db},
+  async all(){const d=await this.open();if(!d)return [];return new Promise(res=>{try{const q=d.transaction('o').objectStore('o').getAll();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>res([])}catch(e){res([])}})},
+  async put(o){const d=await this.open();if(!d)return false;return new Promise(res=>{try{const t=d.transaction('o','readwrite');t.objectStore('o').put(o);t.oncomplete=()=>res(true);t.onerror=()=>res(false)}catch(e){res(false)}})},
+  async del(id){const d=await this.open();if(!d)return;return new Promise(res=>{try{const t=d.transaction('o','readwrite');t.objectStore('o').delete(id);t.oncomplete=()=>res();t.onerror=()=>res()}catch(e){res()}})}};
+const outfits=new Map(); // id -> {rec, img}
+let outfitsLoaded=null;
+function loadOutfits(){if(!outfitsLoaded)outfitsLoaded=(async()=>{
+  // قوالب مرفقة مع التطبيق (اختيارية): studio/outfits/index.json
+  if(!globalThis.__WARAQA_EMBED&&BASE){try{const r=await fetch(new URL('outfits/index.json',BASE));if(r.ok){for(const o of await r.json()){o.builtin=true;o.src=new URL('outfits/'+o.file,BASE).href;await addOutfit(o)}}}catch(e){}}
+  for(const o of await OUT_DB.all())await addOutfit(o)})();return outfitsLoaded}
+async function addOutfit(rec){try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=rec.src});outfits.set(rec.id,{rec,img})}catch(e){}}
+function makeOutfit(A){
+  const G=A.geo,W=A.W,H=A.H,{u,v,C,eyeChin,fw}=G,P=A.face.pts,fd=A.fd.data,al=A.alpha,fg=A.fg;
+  const cr=(r,g,b)=>128+.5*r-.4187*g-.0813*b,cb=(r,g,b)=>128-.1687*r-.3313*g+.5*b;
+  let mCr=0,mCb=0,n=0;const R=Math.max(2,Math.round(fw*.035));
+  for(const k of [50,280,101,330,205,425,18,200]){const p=P[k];for(let y=Math.round(p[1])-R;y<=p[1]+R;y+=2)for(let x=Math.round(p[0])-R;x<=p[0]+R;x+=2){if(x<0||y<0||x>=W||y>=H)continue;const j=(y*W+x)*4;mCr+=cr(fd[j],fd[j+1],fd[j+2]);mCb+=cb(fd[j],fd[j+1],fd[j+2]);n++}}
+  mCr/=n||1;mCb/=n||1;
+  const top=eyeChin*.1,cutT=eyeChin*.5,band=eyeChin*.25;
+  // حدود القالب
+  let x0=W,x1=0,y0=H,y1=0;
+  for(let y=0;y<H;y+=2)for(let x=0;x<W;x+=2){const i=y*W+x;if(al[i]<40)continue;const t=(x-C[0])*v[0]+(y-C[1])*v[1];if(t<top)continue;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+  if(x1<=x0||y1<=y0)return null;
+  x0=Math.max(0,x0-2);y0=Math.max(0,y0-2);x1=Math.min(W-1,x1+2);y1=Math.min(H-1,y1+2);
+  const bw=x1-x0+1,bh=y1-y0+1;const out=new ImageData(bw,bh),o=out.data;
+  const HL=A.hairLow,hairAt=(X,Y)=>{if(!HL)return 0;const x=clamp(Math.floor(X*HL.w/W),0,HL.w-1),y=clamp(Math.floor(Y*HL.h/H),0,HL.h-1);return HL.data[y*HL.w+x]};
+  for(let y=0;y<bh;y++)for(let x=0;x<bw;x++){const X=x0+x,Y=y0+y,i=Y*W+X,j=i*4,k=(y*bw+x)*4;let a=al[i]/255;
+    const t=(X-C[0])*v[0]+(Y-C[1])*v[1];
+    if(a>0)a*=1-clamp((hairAt(X,Y)-.35)/.3,0,1);
+    if(t<top)a*=clamp((t-top*.6)/(top*.4),0,1);
+    else if(t<cutT+band&&a>0){const d=Math.hypot(cr(fd[j],fd[j+1],fd[j+2])-mCr,cb(fd[j],fd[j+1],fd[j+2])-mCb);const skin=clamp((26-d)/10,0,1);
+      const reach=t<cutT?1:1-(t-cutT)/band;a*=1-skin*reach}
+    o[k]=fg[j];o[k+1]=fg[j+1];o[k+2]=fg[j+2];o[k+3]=a*255}
+  let c=document.createElement('canvas');c.width=bw;c.height=bh;c.getContext('2d').putImageData(out,0,0);
+  let sc=Math.min(1,1400/Math.max(bw,bh));if(sc<1){const d=document.createElement('canvas');d.width=Math.round(bw*sc);d.height=Math.round(bh*sc);const g=d.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(c,0,0,d.width,d.height);c=d}
+  const N=[(C[0]+v[0]*cutT-x0)*sc,(C[1]+v[1]*cutT-y0)*sc];
+  return {src:c.toDataURL('image/png'),w:c.width,h:c.height,N,fw:fw*sc,eyeChin:eyeChin*sc,th:G.th}
 }
+function outfitPlace(A,st){const o=outfits.get(st.suit.id);if(!o||!A.geo)return null;const G=A.geo;
+  const N=[G.C[0]+G.v[0]*G.eyeChin*(.5+st.suit.dy*.35)+G.u[0]*st.suit.dx*G.fw*.3,G.C[1]+G.v[1]*G.eyeChin*(.5+st.suit.dy*.35)+G.u[1]*st.suit.dx*G.fw*.3];
+  const band=G.eyeChin*.25;return {o,N,k:G.fw/o.rec.fw*st.suit.scale,rot:G.th-(o.rec.th||0),v:G.v,f:G.eyeChin*.06,cut:[N[0]+G.v[0]*band,N[1]+G.v[1]*band]}}
 
 /* ---------- الواجهة ---------- */
 const CSS=`
@@ -333,6 +325,9 @@ const CSS=`
 .st-suits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .st-suits button{border:2px solid #3a3833;border-radius:12px;padding:6px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;background:#1C1B19}
 .st-suits button.on{border-color:#D97757}.st-suits canvas{width:100%;aspect-ratio:1.25;border-radius:8px;background:#e9e9e9}
+.st-suits button{position:relative}.st-th{width:100%;aspect-ratio:1.25;border-radius:8px;display:grid;place-items:center;background:#1C1B19;border:1px dashed #4a4843;font-size:26px;color:#D97757}
+.st-th.none{font-size:13px;color:#9C978B;border-style:solid}.st-on{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st-x{position:absolute;top:2px;left:2px;width:26px;height:26px;border-radius:50%;background:rgba(20,19,17,.85);color:#fff;display:grid;place-items:center;font-size:16px;line-height:1}
 .st-checks{display:flex;flex-direction:column;gap:6px}
 .st-ck{display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border-radius:11px;background:#1C1B19;font-size:13.5px;line-height:1.55}
 .st-ck i{width:20px;height:20px;border-radius:50%;flex:none;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:700;margin-top:1px}
@@ -385,6 +380,18 @@ export async function openStudio(opts){
    <div class="st-panel"></div>`;
   document.body.appendChild(root);
   const $=s=>root.querySelector(s);const cv=$('.st-cv');const layer=document.createElement('canvas');
+  let layerVer=0,mlKey='',ml=null,hl=null;
+  // طبقة الشخص مقصوصة تحت خط الياقة (حتى لا تظهر ملابسه الأصلية تحت القالب)
+  function maskedLayer(op){const key=layerVer+'|'+op.cut.map(Math.round).join(',')+'|'+op.o.rec.id;if(ml&&key===mlKey)return ml;
+    ml=ml||document.createElement('canvas');ml.width=layer.width;ml.height=layer.height;const g=ml.getContext('2d');g.clearRect(0,0,ml.width,ml.height);g.drawImage(layer,0,0);
+    const c=op.cut,a=[c[0]-op.v[0]*op.f,c[1]-op.v[1]*op.f],b=[c[0]+op.v[0]*op.f,c[1]+op.v[1]*op.f];const gr=g.createLinearGradient(a[0],a[1],b[0],b[1]);gr.addColorStop(0,'rgba(0,0,0,1)');gr.addColorStop(1,'rgba(0,0,0,0)');
+    g.globalCompositeOperation='destination-in';g.fillStyle=gr;g.fillRect(0,0,ml.width,ml.height);g.globalCompositeOperation='source-over';
+    // الشعر الطويل تحت خط الياقة يُرسم فوق الملابس كما في الواقع
+    hl=null;if(A.hairLow){const H0=A.hairLow;hl=hl||document.createElement('canvas');hl.width=layer.width;hl.height=layer.height;const h=hl.getContext('2d');
+      const m=document.createElement('canvas');m.width=H0.w;m.height=H0.h;const mg=m.getContext('2d');const id=mg.createImageData(H0.w,H0.h);for(let i=0;i<H0.data.length;i++){id.data[i*4+3]=clamp((H0.data[i]-.3)/.35,0,1)*255}mg.putImageData(id,0,0);
+      h.drawImage(layer,0,0);h.globalCompositeOperation='destination-in';h.imageSmoothingEnabled=true;h.drawImage(m,0,0,hl.width,hl.height);
+      const gr2=h.createLinearGradient(a[0],a[1],b[0],b[1]);gr2.addColorStop(0,'rgba(0,0,0,0)');gr2.addColorStop(1,'rgba(0,0,0,1)');h.fillStyle=gr2;h.fillRect(0,0,hl.width,hl.height);h.globalCompositeOperation='source-over'}
+    mlKey=key;return ml}
   let A=null,E=null,tab='bg',closed=false,engineErr=null;
   const setLoad=(on,title,sub,p)=>{const L=$('.st-load');L.classList.toggle('show',on);if(title!=null)L.querySelector('b').textContent=title;if(sub!=null)L.querySelector('small').textContent=sub;if(p!=null)L.querySelector('.st-bar i').style.width=Math.round(p*100)+'%';L.querySelector('.st-bar').style.display=p==null?'none':''};
   const close=()=>{if(closed)return;closed=true;root.remove();window.removeEventListener('resize',onResize);opts.onClose&&opts.onClose()};
@@ -408,11 +415,10 @@ export async function openStudio(opts){
     const g=c.getContext('2d');const L=layout();g.setTransform(1,0,0,1,0,0);
     g.fillStyle=st.keepBg||!A.hasMatte?'#ffffff':st.bg;g.fillRect(0,0,c.width,c.height);
     g.save();g.scale(k,k);g.translate(L.O[0],L.O[1]);g.scale(L.s,L.s);g.translate(-L.A[0],-L.A[1]);g.rotate(L.R);
-    g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(layer,0,0);
-    const suit=SUITS.find(x=>x.id===st.suit.id);
-    if(suit&&suit.id!=='none'&&A.neck){const N=A.neck,G=A.geo;const sc=N.nW/200*st.suit.scale;
-      g.translate(N.o[0]+G.u[0]*st.suit.dx*N.nW+G.v[0]*st.suit.dy*N.nW,N.o[1]+G.u[1]*st.suit.dx*N.nW+G.v[1]*st.suit.dy*N.nW);
-      g.rotate((G.th||0)*.35);g.scale(sc,sc);drawSuit(g,suit)}
+    g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+    const op=st.suit.id!=='none'?outfitPlace(A,st):null;
+    if(op){g.drawImage(maskedLayer(op),0,0);g.save();g.translate(op.N[0],op.N[1]);g.rotate(op.rot);g.scale(op.k,op.k);g.translate(-op.o.rec.N[0],-op.o.rec.N[1]);g.drawImage(op.o.img,0,0);g.restore();if(hl)g.drawImage(hl,0,0)}
+    else g.drawImage(layer,0,0);
     g.restore();
     if(preview&&st.guides&&!L.noFace)guides(g,k,L);
     return L}
@@ -470,7 +476,7 @@ export async function openStudio(opts){
     if(A.hasMatte&&!st.keepBg)add('ok','أُزيلت الخلفية وغُيّرت إلى اللون المطلوب.');
     if(st.keepBg||!A.hasMatte){const bgc=A.bgColor;if(bgc){const lum=.299*bgc[0]+.587*bgc[1]+.114*bgc[2];if(lum<200)add('warn','الخلفية الأصلية ليست فاتحة كما تطلب أغلب الجهات.')}}
     if(st.bg&&spec.bg&&!st.keepBg&&A.hasMatte){const ok=[spec.bg,...(spec.bgs||[])].map(x=>x.toUpperCase());if(!ok.includes(st.bg.toUpperCase())&&!spec.gen)add('warn','لون الخلفية يختلف عما تطلبه هذه الجهة.',{label:'اللون المطلوب',act:'bg'})}
-    if(st.suit.id!=='none')add('info','بعض الجهات ترفض تعديل الملابس رقمياً. تحقّق قبل الاستخدام الرسمي.');
+    if(st.suit.id!=='none'&&outfits.has(st.suit.id))add('info','بعض الجهات ترفض تعديل الملابس رقمياً. تحقّق قبل الاستخدام الرسمي.');
     if(spec.check)add('info','مصادر هذه المواصفة متباينة. تحقّق من متطلبات الجهة قبل الطباعة.');
     add('info','النظارات وغطاء الرأس لا يُفحصان آلياً: أغلب الجهات ترفض النظارات، وتقبل غطاء الرأس الديني إن ظهر الوجه كاملاً.');
     return out}
@@ -523,16 +529,23 @@ export async function openStudio(opts){
       bindSliders(b,()=>rebuildSoon());
       P.querySelector('[data-a="reset"]').onclick=()=>{Object.assign(st.beauty,defaultSettings(spec).beauty);rebuild();draw();panel()};
     }else if(tab==='suit'){
-      P.innerHTML=`<div class="st-suits">${SUITS.map(s=>`<button data-s="${s.id}" class="${st.suit.id===s.id?'on':''}"><canvas width="150" height="120"></canvas>${s.name}</button>`).join('')}</div>
-       ${st.suit.id!=='none'?`<div class="st-lbl">الملاءمة</div>
+      const list=[...outfits.values()];
+      P.innerHTML=`<div class="st-suits">
+        <button data-s="none" class="${st.suit.id==='none'?'on':''}"><span class="st-th none">بدون</span>بدون</button>
+        ${list.map(o=>`<button data-s="${esc(o.rec.id)}" class="${st.suit.id===o.rec.id?'on':''}"><canvas width="150" height="120"></canvas><span class="st-on">${esc(o.rec.name)}</span>${o.rec.builtin?'':`<span class="st-x" data-del="${esc(o.rec.id)}" role="button" aria-label="حذف القالب">×</span>`}</button>`).join('')}
+        <button data-a="addfit" class="st-add"><span class="st-th">+</span>من صورة</button></div>
+       ${st.suit.id!=='none'&&outfits.has(st.suit.id)?`<div class="st-lbl">الملاءمة</div>
         <div class="st-sl"><label for="sl-ss">الحجم</label><input type="range" id="sl-ss" min="70" max="140" value="${Math.round(st.suit.scale*100)}"><output>${Math.round(st.suit.scale*100)}%</output></div>
-        <div class="st-sl"><label for="sl-sy">للأعلى/الأسفل</label><input type="range" id="sl-sy" min="-100" max="100" value="${Math.round(st.suit.dy*100)}"><output>${Math.round(st.suit.dy*100)}</output></div>
+        <div class="st-sl"><label for="sl-sy">موضع الياقة</label><input type="range" id="sl-sy" min="-100" max="100" value="${Math.round(st.suit.dy*100)}"><output>${Math.round(st.suit.dy*100)}</output></div>
         <div class="st-sl"><label for="sl-sx">يمين/يسار</label><input type="range" id="sl-sx" min="-60" max="60" value="${Math.round(st.suit.dx*100)}"><output>${Math.round(st.suit.dx*100)}</output></div>`:''}
-       ${A&&!A.face?'<p class="st-note">الملابس تحتاج وجهاً واضحاً لتحديد موضع الرقبة.</p>':'<p class="st-note">تُرسم الياقة عند قاعدة الرقبة تلقائياً. حرّكها قليلاً إن لم تنطبق تماماً.</p>'}`;
-      P.querySelectorAll('[data-s]').forEach(b=>{const c=b.querySelector('canvas'),g=c.getContext('2d');g.fillStyle='#e9e9e9';g.fillRect(0,0,150,120);
-        g.fillStyle='#d6b7a0';g.beginPath();g.ellipse(75,26,17,22,0,0,7);g.fill();g.fillRect(66,36,18,26);
-        g.save();g.translate(75,58);g.scale(.155,.155);drawSuit(g,SUITS.find(x=>x.id===b.dataset.s));g.restore();
-        b.onclick=()=>{if(!A||!A.face){host.toast('تحتاج الملابس وجهاً واضحاً في الصورة');return}st.suit.id=b.dataset.s;draw();panel()}});
+       <p class="st-note">${list.length?'':'لا توجد قوالب بعد. '}أضف قالباً من صورة حقيقية لشخص يرتدي بدلة أو زياً رسمياً، مصوَّراً من الأمام والكتفان ظاهران. تُقتطع الملابس تلقائياً وتُحفظ على هذا الجهاز لكل الصور القادمة.</p>`;
+      P.querySelectorAll('canvas').forEach(c=>{const id=c.parentElement.dataset.s;const o=outfits.get(id);if(!o)return;const g=c.getContext('2d');g.fillStyle='#ececec';g.fillRect(0,0,150,120);
+        const k=Math.min(140/o.img.width,112/o.img.height);g.drawImage(o.img,(150-o.img.width*k)/2,120-o.img.height*k,o.img.width*k,o.img.height*k)});
+      P.querySelectorAll('[data-s]').forEach(b=>b.onclick=async e=>{const d=e.target.closest('[data-del]');
+        if(d){e.stopPropagation();await OUT_DB.del(d.dataset.del);outfits.delete(d.dataset.del);if(st.suit.id===d.dataset.del)st.suit.id='none';draw();panel();return}
+        if(b.dataset.s!=='none'&&(!A||!A.face||!A.geo)){host.toast('تحتاج الملابس وجهاً واضحاً في الصورة');return}
+        st.suit.id=b.dataset.s;draw();panel()});
+      P.querySelector('[data-a="addfit"]').onclick=()=>addFitFromPhoto();
       const ss=P.querySelector('#sl-ss');if(ss){const sy=P.querySelector('#sl-sy'),sx=P.querySelector('#sl-sx');
         ss.oninput=()=>{st.suit.scale=+ss.value/100;ss.nextElementSibling.textContent=ss.value+'%';draw()};
         sy.oninput=()=>{st.suit.dy=+sy.value/100;sy.nextElementSibling.textContent=sy.value;draw()};
@@ -546,7 +559,7 @@ export async function openStudio(opts){
   root.querySelector('.st-tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;tab=b.dataset.t;panel()};
 
   let rbT;function rebuildSoon(){clearTimeout(rbT);rbT=setTimeout(()=>{rebuild();draw()},140)}
-  function rebuild(){if(A)buildLayer(A,st,layer)}
+  function rebuild(){if(A){buildLayer(A,st,layer);layerVer++}}
 
   /* ----- السحب والتكبير ----- */
   const ptrs=new Map();let g0=null;
@@ -570,6 +583,20 @@ export async function openStudio(opts){
   const toBlob=(c,q)=>new Promise(r=>c.toBlob(b=>r(b),'image/jpeg',q));
   async function fitKB(c,kb){let lo=.35,hi=.95,best=null;for(let i=0;i<7;i++){const q=(lo+hi)/2;const b=await toBlob(c,q);if(b.size/1024<=kb[1]){best=b;lo=q}else hi=q}
     if(!best){best=await toBlob(c,.3)}return best}
+  async function addFitFromPhoto(){
+    if(!E){host.toast('محرك الذكاء الاصطناعي غير متاح على هذا الجهاز');return}
+    const inp=document.createElement('input');inp.type='file';inp.accept='image/*';
+    inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;setLoad(true,'جارٍ اقتطاع الملابس…','',null);
+      try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(f)});
+        const T=await analyze(img,E);
+        if(!T.face||!T.alpha||!T.geo){host.toast('لم يُعثر على شخص واضح. صوّر شخصاً من الأمام والكتفان ظاهران');return}
+        const m=makeOutfit(T);if(!m){host.toast('تعذّر اقتطاع الملابس من هذه الصورة');return}
+        const rec={id:'o_'+Date.now().toString(36),name:'ملابس '+(outfits.size+1),...m,created:Date.now()};
+        if(!(await OUT_DB.put(rec)))host.toast('حُفظ القالب لهذه الجلسة فقط');
+        await addOutfit(rec);st.suit={id:rec.id,scale:1,dx:0,dy:0};host.toast('أُضيف قالب الملابس');
+      }catch(err){host.toast('تعذّر فتح الصورة')}
+      finally{setLoad(false);draw();panel()}};
+    inp.click()}
   function specSheet(){
     const O=$('.st-out');const all=[...SPECS,...(host.customSpecs?host.customSpecs():[])];
     const grp=(t,list)=>list.length?`<div class="st-lbl">${t}</div><div class="st-checks">${list.map(x=>`<button class="st-ck${x.id===spec.id?' ok':''}" data-id="${esc(x.id)}" style="text-align:right;width:100%"><i>${x.id===spec.id?'✓':''}</i><span><b style="font-weight:600">${nm(x.name)}</b><br><span style="color:#9C978B;font-size:12.5px"><bdi dir="ltr">${fmt(x.w)}×${fmt(x.h)}</bdi> مم، الرأس <bdi dir="ltr">${fmt(x.head[0])}–${fmt(x.head[1])}</bdi> مم</span></span></button>`).join('')}</div>`:'';
@@ -609,6 +636,7 @@ export async function openStudio(opts){
   /* ----- التحميل والتحليل ----- */
   if(window.__stDebug)window.__stDebug={get A(){return A},get st(){return st},layout:()=>layout()};
   panel();fit();
+  loadOutfits().then(()=>{if(st.suit.id!=='none'&&!outfits.has(st.suit.id))st.suit.id='none';if(A)draw();if(tab==='suit')panel()});
   try{
     const img=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error('تعذّر فتح الصورة'));
       im.src=opts.src||URL.createObjectURL(opts.file)});
