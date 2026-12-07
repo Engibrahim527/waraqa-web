@@ -1,8 +1,9 @@
 /* ورقة — استوديو الصور الشخصية
-   كل المعالجة داخل الجهاز: MediaPipe (Apache 2.0) لتحديد ملامح الوجه وفصل الشخص والشعر،
-   ثم تنقية الحواف بمرشّح موجَّه (guided filter) بالدقة الكاملة وإزالة لون الخلفية القديمة من أطراف الشعر. */
+   كل المعالجة داخل الجهاز: MediaPipe (Apache 2.0) لتحديد ملامح الوجه وفصل الشخص والشعر (نموذج متعدد الفئات،
+   ويُعاد تشغيله على قصاصة حول الرأس لدقة أعلى)، ثم تنقية شريط ضيق عند الحدّ فقط بالألوان المحلية ومرشّح موجَّه ملوّن،
+   وإزالة لون الخلفية القديمة من الأطراف. */
 
-const SIZES={wasm:14936533,face:5011464,selfie:332716,hair:1042160};
+const SIZES={wasm:14936533,face:5011464,multi:16371837,selfie:332716,hair:1042160};
 const BASE=(()=>{try{return new URL('./',import.meta.url)}catch(e){return null}})();
 
 /* ---------- المواصفات ---------- */
@@ -40,7 +41,7 @@ let enginePromise=null;
 export function engineReady(){return !!enginePromise}
 function getEngine(onp){if(!enginePromise)enginePromise=loadEngine(onp).catch(e=>{enginePromise=null;throw e});return enginePromise}
 async function loadEngine(onp){
-  const total=SIZES.wasm+SIZES.face+SIZES.selfie+SIZES.hair;let got=0;const tick=n=>{got+=n;onp&&onp(Math.min(1,got/total))};
+  const total=SIZES.wasm+SIZES.face+SIZES.multi;let got=0;const tick=n=>{got+=n;onp&&onp(Math.min(1,got/total))};
   const read=async path=>{const r=await fetch(new URL(path,BASE));if(!r.ok)throw new Error('تعذّر تحميل '+path+' ('+r.status+')');
     if(!r.body||!r.body.getReader){const b=new Uint8Array(await r.arrayBuffer());tick(b.length);return b}
     const rd=r.body.getReader(),parts=[];let n=0;for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;tick(value.length)}
@@ -48,21 +49,24 @@ async function loadEngine(onp){
   const b64=u8=>{const s=new TextDecoder().decode(u8).trim();const bin=atob(s);const out=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);return out};
   // النسخة المستقلة (ملف واحد) تحمل المحرك داخلها في window.__WARAQA_EMBED
   const EMB=globalThis.__WARAQA_EMBED||null;
-  let V,wasm,face,selfie,hair,loader;
+  let V,wasm,face,multi=null,selfie,hair,loader;
   if(EMB){
     const get=n=>{const b=EMB.bytes(n);tick(b.length);return b};
     V=await import(EMB.url('vision_bundle.mjs','text/javascript'));await pause();
-    wasm=get('wasm/vision_wasm_internal.wasm');await pause();face=get('models/face');selfie=get('models/selfie');hair=get('models/hair');
+    wasm=get('wasm/vision_wasm_internal.wasm');await pause();face=get('models/face');try{multi=get('models/multi')}catch(e){multi=null}if(!multi){selfie=get('models/selfie');hair=get('models/hair')}
     loader=EMB.url('wasm/vision_wasm_internal.js','text/javascript');
   }else{
-    let fb,sb,hb;[V,wasm,fb,sb,hb]=await Promise.all([import('./vision_bundle.mjs'),read('wasm/vision_wasm_internal.wasm'),read('models/face.b64.txt'),read('models/selfie.b64.txt'),read('models/hair.b64.txt')]);
-    face=b64(fb);selfie=b64(sb);hair=b64(hb);loader=new URL('wasm/vision_wasm_internal.js',BASE).href;
+    // النموذج متعدد الفئات (شخص، شعر، وجه، ملابس) أدق بكثير من نموذج selfie الصغير؛ القديمان احتياط فقط
+    let fb;[V,wasm,fb,multi]=await Promise.all([import('./vision_bundle.mjs'),read('wasm/vision_wasm_internal.wasm'),read('models/face.b64.txt'),read('models/multi.tflite').catch(()=>null)]);
+    face=b64(fb);if(!multi){const [sb,hb]=await Promise.all([read('models/selfie.b64.txt'),read('models/hair.b64.txt')]);selfie=b64(sb);hair=b64(hb)}loader=new URL('wasm/vision_wasm_internal.js',BASE).href;
   }
   let blobUrl=null;try{blobUrl=URL.createObjectURL(new Blob([wasm],{type:'application/wasm'}))}catch(e){}
   const filesets=[blobUrl&&{wasmLoaderPath:loader,wasmBinaryPath:blobUrl},!EMB&&{wasmLoaderPath:loader,wasmBinaryPath:new URL('wasm/vision_wasm_internal.wasm',BASE).href}].filter(Boolean);
   const mk=async(Cls,opts)=>{let last;for(const fs of filesets)for(const d of ['GPU','CPU']){try{return await Cls.createFromOptions(fs,{...opts,baseOptions:{...opts.baseOptions,delegate:d}})}catch(e){last=e}}throw last};
   const face_=await mk(V.FaceLandmarker,{baseOptions:{modelAssetBuffer:face},runningMode:'IMAGE',numFaces:3,outputFaceBlendshapes:true,minFaceDetectionConfidence:.4,minFacePresenceConfidence:.4});
   const seg=o=>({baseOptions:{modelAssetBuffer:o},runningMode:'IMAGE',outputConfidenceMasks:true,outputCategoryMask:false});
+  if(multi){try{return {face:face_,multi:await mk(V.ImageSegmenter,seg(multi))}}catch(e){console.warn(e)}
+    if(!selfie){selfie=EMB?EMB.bytes('models/selfie'):b64(await read('models/selfie.b64.txt'));hair=EMB?EMB.bytes('models/hair'):b64(await read('models/hair.b64.txt'))}}
   const selfie_=await mk(V.ImageSegmenter,seg(selfie));
   const hair_=await mk(V.ImageSegmenter,seg(hair));
   return {face:face_,selfie:selfie_,hair:hair_};
@@ -70,6 +74,13 @@ async function loadEngine(onp){
 function segCopy(seg,canvas,idx){let out=null,w=0,h=0;
   seg.segment(canvas,res=>{const m=res.confidenceMasks||[];const k=idx<0?m.length+idx:idx;const mk=m[k];if(!mk)return;w=mk.width;h=mk.height;out=mk.getAsFloat32Array().slice()});
   return out&&{data:out,w,h}}
+/* الشخص (مع شعره) والشعر وحده من صورة واحدة */
+function segPerson(E,canvas){
+  if(E.multi){let p=null,hh=null;
+    E.multi.segment(canvas,res=>{const m=res.confidenceMasks||[];if(m.length<2)return;const w=m[0].width,h=m[0].height;
+      const bg=m[0].getAsFloat32Array(),hr=m[1].getAsFloat32Array();const a=new Float32Array(bg.length);for(let i=0;i<a.length;i++)a[i]=1-bg[i];
+      p={data:a,w,h};hh={data:hr.slice(),w,h}});return {p,hh}}
+  return {p:segCopy(E.selfie,canvas,0),hh:segCopy(E.hair,canvas,-1)}}
 
 /* ---------- أدوات الصور ---------- */
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -101,7 +112,7 @@ async function analyze(img,E,onStep){
   const A={};
   const full=canvasOf(img,2000);const W=full.width,H=full.height;A.full=full;A.W=W;A.H=H;
   const fd=full.getContext('2d',{willReadFrequently:true}).getImageData(0,0,W,H);A.fd=fd;
-  const low=canvasOf(full,768);const lw=low.width,lh=low.height;const ld=low.getContext('2d',{willReadFrequently:true}).getImageData(0,0,lw,lh).data;
+  const low=canvasOf(full,1024);const lw=low.width,lh=low.height;const ld=low.getContext('2d',{willReadFrequently:true}).getImageData(0,0,lw,lh).data;
   A.faces=[];A.face=null;
   if(E){
     onStep&&onStep('جارٍ تحديد ملامح الوجه…');await pause();
@@ -111,12 +122,14 @@ async function analyze(img,E,onStep){
       return {pts,bs,x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)}});
     faces.sort((a,b)=>(b.x1-b.x0)*(b.y1-b.y0)-(a.x1-a.x0)*(a.y1-a.y0));A.faces=faces;A.face=faces[0]||null;
   }
-  // القناع: الشخص ∪ الشعر
+  // القناع: الشخص ∪ الشعر. النموذج يعمل بدقة 256 بكسل، فنعيد تشغيله على قصاصة حول الرأس
+  // لتتضاعف الدقة حول الشعر والوجه، ثم نُدمج القصاصة في القناع الكامل.
   let M=null;
   if(E&&!A.aiErr){onStep&&onStep('جارٍ فصل الخلفية…');await pause();
-    let p=null,hh=null;try{p=segCopy(E.selfie,low,0);hh=segCopy(E.hair,low,-1)}catch(err){console.warn(err);A.aiErr=err}
-    if(hh&&hh.w===lw&&hh.h===lh)A.hairLow={data:hh.data.slice(),w:lw,h:lh};
-    if(p&&p.w===lw&&p.h===lh){M=p.data;if(hh&&hh.w===lw&&hh.h===lh){for(let i=0;i<M.length;i++)if(hh.data[i]>M[i])M[i]=hh.data[i]}}}
+    let p=null,hh=null;try{({p,hh}=segPerson(E,low))}catch(err){console.warn(err);A.aiErr=err}
+    if(p&&p.w===lw&&p.h===lh){M=p.data;if(hh&&hh.w===lw&&hh.h===lh)A.hairLow={data:hh.data.slice(),w:lw,h:lh};
+      if(A.face){try{await pause();headPass(A,E,M,lw,lh)}catch(err){console.warn(err)}}
+      if(A.hairLow&&!E.multi){const hd=A.hairLow.data;for(let i=0;i<M.length;i++)if(hd[i]>M[i])M[i]=hd[i]}}}
   A.hasMatte=!!M;
   if(M){await pause();matte(A,M,ld,lw,lh)}
   if(A.face)measureFace(A);
@@ -124,37 +137,113 @@ async function analyze(img,E,onStep){
 }
 const pause=()=>new Promise(r=>setTimeout(r,16));
 
+/* تشغيل النموذجين مرة ثانية على مربع حول الرأس والكتفين، ودمج النتيجة في القناع بانتقال ناعم عند حواف المربع */
+function headPass(A,E,M,lw,lh){
+  const f=A.face,W=A.W,H=A.H;const fh=f.y1-f.y0,fwid=f.x1-f.x0;
+  const side=Math.min(Math.max(W,H),Math.max(fh*2.9,fwid*3.2));
+  const cx=(f.x0+f.x1)/2,cy=f.y0+fh*.42;
+  let x0=Math.round(clamp(cx-side/2,0,Math.max(0,W-side))),y0=Math.round(clamp(cy-side*.48,0,Math.max(0,H-side)));
+  const sw=Math.round(Math.min(side,W-x0)),sh=Math.round(Math.min(side,H-y0));
+  if(sw<64||sh<64||sw*sh>W*H*.8)return; // الرأس يملأ الصورة أصلاً: لا فائدة
+  const k=Math.min(1,768/Math.max(sw,sh));const c=document.createElement('canvas');c.width=Math.round(sw*k);c.height=Math.round(sh*k);
+  const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(A.full,x0,y0,sw,sh,0,0,c.width,c.height);
+  const {p,hh}=segPerson(E,c);if(!p)return;
+  const sx=lw/W,sy=lh/H;const lx0=x0*sx,ly0=y0*sy,lx1=(x0+sw)*sx,ly1=(y0+sh)*sy;const fe=Math.max(4,(lx1-lx0)*.08);
+  const atC=(arr,cw,chh,u,v)=>{const x=clamp(Math.round(u*cw-.5),0,cw-1),y=clamp(Math.round(v*chh-.5),0,chh-1);return arr[y*cw+x]};
+  const HL=A.hairLow&&A.hairLow.data;
+  for(let y=Math.max(0,Math.floor(ly0));y<Math.min(lh,Math.ceil(ly1));y++)for(let x=Math.max(0,Math.floor(lx0));x<Math.min(lw,Math.ceil(lx1));x++){
+    const u=(x+.5-lx0)/(lx1-lx0),v=(y+.5-ly0)/(ly1-ly0);if(u<0||v<0||u>1||v>1)continue;
+    // وزن الدمج: كامل في الداخل، وينخفض قرب حواف المربع إلا إن كانت الحافة حافة الصورة نفسها
+    const dl=x0<=0?1e9:x-lx0,dr=x0+sw>=W?1e9:lx1-x,dt=y0<=0?1e9:y-ly0,db=y0+sh>=H?1e9:ly1-y;
+    const w=clamp(Math.min(dl,dr,dt,db)/fe,0,1);if(w<=0)continue;const i=y*lw+x;
+    M[i]+=(atC(p.data,p.w,p.h,u,v)-M[i])*w;
+    if(HL&&hh)HL[i]+=(atC(hh.data,hh.w,hh.h,u,v)-HL[i])*w;
+  }
+}
+
+/* مرشّح موجَّه بالألوان الثلاثة (He وآخرون): يلتصق القناع بحواف الألوان لا بالإضاءة وحدها */
+function guidedColor(Rc,Gc,Bc,p,w,h,r,eps){
+  const n=w*h,bx=a=>box(a,w,h,r),mul=(a,b)=>{const t=new Float32Array(n);for(let i=0;i<n;i++)t[i]=a[i]*b[i];return t};
+  const mR=bx(Rc),mG=bx(Gc),mB=bx(Bc),mP=bx(p);
+  const pR=bx(mul(Rc,p)),pG=bx(mul(Gc,p)),pB=bx(mul(Bc,p));
+  const rr=bx(mul(Rc,Rc)),rg=bx(mul(Rc,Gc)),rb=bx(mul(Rc,Bc)),gg=bx(mul(Gc,Gc)),gb=bx(mul(Gc,Bc)),bb=bx(mul(Bc,Bc));
+  const aR=new Float32Array(n),aG=new Float32Array(n),aB=new Float32Array(n),b=new Float32Array(n);
+  for(let i=0;i<n;i++){
+    const s11=rr[i]-mR[i]*mR[i]+eps,s12=rg[i]-mR[i]*mG[i],s13=rb[i]-mR[i]*mB[i],s22=gg[i]-mG[i]*mG[i]+eps,s23=gb[i]-mG[i]*mB[i],s33=bb[i]-mB[i]*mB[i]+eps;
+    const c1=pR[i]-mR[i]*mP[i],c2=pG[i]-mG[i]*mP[i],c3=pB[i]-mB[i]*mP[i];
+    const i11=s22*s33-s23*s23,i12=s13*s23-s12*s33,i13=s12*s23-s13*s22,i22=s11*s33-s13*s13,i23=s13*s12-s11*s23,i33=s11*s22-s12*s12;
+    const det=s11*i11+s12*i12+s13*i13;const d=det>1e-12?1/det:0;
+    const a1=(i11*c1+i12*c2+i13*c3)*d,a2=(i12*c1+i22*c2+i23*c3)*d,a3=(i13*c1+i23*c2+i33*c3)*d;
+    aR[i]=a1;aG[i]=a2;aB[i]=a3;b[i]=mP[i]-a1*mR[i]-a2*mG[i]-a3*mB[i]}
+  return {aR:bx(aR),aG:bx(aG),aB:bx(aB),b:bx(b)}}
+
 function matte(A,M,ld,lw,lh){
-  const n=lw*lh,W=A.W,H=A.H;
-  const I=new Float32Array(n);for(let i=0,j=0;i<n;i++,j+=4)I[i]=(.299*ld[j]+.587*ld[j+1]+.114*ld[j+2])/255;
-  const p=new Float32Array(n);for(let i=0;i<n;i++)p[i]=clamp((M[i]-.5)*1.6+.5,0,1);
-  // إبقاء الكتلة المتصلة بالوجه فقط (يحذف بقعاً معزولة في الخلفية)
+  const n=lw*lh,W=A.W,H=A.H,big=Math.max(lw,lh);
+  const Rc=new Float32Array(n),Gc=new Float32Array(n),Bc=new Float32Array(n);
+  for(let i=0,j=0;i<n;i++,j+=4){Rc[i]=ld[j]/255;Gc[i]=ld[j+1]/255;Bc[i]=ld[j+2]/255}
+  const p=new Float32Array(n);for(let i=0;i<n;i++)p[i]=clamp(M[i],0,1);
+  // 1) إبقاء الكتلة المتصلة بالوجه فقط (يحذف بقعاً معزولة في الخلفية)
   const seed=(()=>{if(A.face){const f=A.face;return [Math.round((f.x0+f.x1)/2*lw/W),Math.round((f.y0+f.y1)/2*lh/H)]}
     let bi=0,bv=-1;for(let i=0;i<n;i++)if(p[i]>bv){bv=p[i];bi=i}return [bi%lw,(bi/lw)|0]})();
   const keep=new Uint8Array(n),q=new Int32Array(n);let qh=0,qt=0;const s0=clamp(seed[1],0,lh-1)*lw+clamp(seed[0],0,lw-1);
   if(p[s0]>.5){keep[s0]=1;q[qt++]=s0}
   while(qh<qt){const i=q[qh++],x=i%lw;const nb=[x>0?i-1:-1,x<lw-1?i+1:-1,i-lw,i+lw];for(const j of nb){if(j<0||j>=n||keep[j]||p[j]<=.5)continue;keep[j]=1;q[qt++]=j}}
-  if(qt>n*.01){const kf=new Float32Array(n);for(let i=0;i<n;i++)kf[i]=keep[i];const r=Math.max(3,Math.round(Math.max(lw,lh)/60));const kb=box(box(kf,lw,lh,r),lw,lh,r);
+  if(qt>n*.01){const kf=new Float32Array(n);for(let i=0;i<n;i++)kf[i]=keep[i];const r=Math.max(3,Math.round(big/60));const kb=box(box(kf,lw,lh,r),lw,lh,r);
     for(let i=0;i<n;i++)p[i]*=clamp(kb[i]*4,0,1)}
-  const r=Math.max(3,Math.round(Math.max(lw,lh)/110));
-  const {A:CA,B:CB}=guidedCoef(I,p,lw,lh,r,1.2e-3);
-  // تقدير لون الخلفية القديمة حول الشخص لإزالته من الأطراف
-  const wB=new Float32Array(n);for(let i=0;i<n;i++){const a=clamp(CA[i]*I[i]+CB[i],0,1);wB[i]=(1-a)*(1-a)}
-  const R=Math.max(6,Math.round(Math.max(lw,lh)/14));const sw=box(wB,lw,lh,R);
-  const bg=[0,1,2].map(c=>{const t=new Float32Array(n);for(let i=0;i<n;i++)t[i]=ld[i*4+c]*wB[i];const s=box(t,lw,lh,R);for(let i=0;i<n;i++)s[i]=sw[i]>1e-3?s[i]/sw[i]:-1;return s});
-  let gm=[0,0,0],gn=0;for(let i=0;i<n;i++)if(wB[i]>.8){gm[0]+=ld[i*4];gm[1]+=ld[i*4+1];gm[2]+=ld[i*4+2];gn++}
-  gm=gn?gm.map(v=>v/gn):[200,200,200];for(let c=0;c<3;c++)for(let i=0;i<n;i++)if(bg[c][i]<0)bg[c][i]=gm[c];
-  A.bgColor=gm;
-  // التطبيق بالدقة الكاملة
+  // ملء الثقوب: كل ما لا تصل إليه الخلفية من أطراف الصورة جزء من الشخص (دبوس على السترة، زر، نظارة…)
+  {const out=new Uint8Array(n);let h0=0,t0=0;const push=i=>{if(!out[i]&&p[i]<=.5){out[i]=1;q[t0++]=i}};
+    for(let x=0;x<lw;x++){push(x);push((lh-1)*lw+x)}for(let y=0;y<lh;y++){push(y*lw);push(y*lw+lw-1)}
+    while(h0<t0){const i=q[h0++],x=i%lw;if(x>0)push(i-1);if(x<lw-1)push(i+1);if(i>=lw)push(i-lw);if(i+lw<n)push(i+lw)}
+    for(let i=0;i<n;i++)if(!out[i]&&p[i]<=.5)p[i]=1}
+  // 2) خريطة ثلاثية: شخص مؤكد، خلفية مؤكدة، وشريط ضيق مجهول عند الحدّ فقط (أعرض حول الشعر)
+  const hard=new Float32Array(n);for(let i=0;i<n;i++)hard[i]=p[i]>.5?1:0;
+  const r1=Math.max(3,Math.round(big/120)),r2=r1*2;
+  const near1=box(hard,lw,lh,r1),near2=box(hard,lw,lh,r2);const HL=A.hairLow&&A.hairLow.data;
+  const tri=new Uint8Array(n); // 0 خلفية، 1 مجهول، 2 شخص
+  for(let i=0;i<n;i++){const hairy=HL&&HL[i]>.35;const v=hairy?near2[i]:near1[i];tri[i]=v>=.999?2:v<=.001?0:1}
+  // 3) لون الشخص ولون الخلفية القريبَين من كل نقطة في الشريط
+  const R=r2*2;const fgW=new Float32Array(n),bgW=new Float32Array(n);
+  for(let i=0;i<n;i++){fgW[i]=tri[i]===2?1:0;bgW[i]=tri[i]===0?1:0}
+  const local=(wt,rad)=>{const sw=box(wt,lw,lh,rad);return [Rc,Gc,Bc].map(ch=>{const t=new Float32Array(n);for(let i=0;i<n;i++)t[i]=ch[i]*wt[i];const s=box(t,lw,lh,rad);for(let i=0;i<n;i++)s[i]=sw[i]>1e-4?s[i]/sw[i]:-1;return s})};
+  const F=local(fgW,R),B=local(bgW,R),B2=local(bgW,R*4);
+  // تباين الخلفية المحلي: خلفية مزدحمة (نافذة، أغصان، أثاث) لا يُوثق فيها باللون
+  const lum=new Float32Array(n);for(let i=0;i<n;i++)lum[i]=(.299*Rc[i]+.587*Gc[i]+.114*Bc[i])*bgW[i];
+  const bsw=box(bgW,lw,lh,R),bm=box(lum,lw,lh,R);for(let i=0;i<n;i++)lum[i]=lum[i]*lum[i]/(bgW[i]||1);const bm2=box(lum,lw,lh,R);
+  const bstd=new Float32Array(n);for(let i=0;i<n;i++){if(bsw[i]<1e-3)continue;const m=bm[i]/bsw[i];bstd[i]=Math.sqrt(Math.max(0,bm2[i]/bsw[i]-m*m))}
+  let gm=[0,0,0],gn=0;for(let i=0;i<n;i++)if(tri[i]===0){gm[0]+=Rc[i];gm[1]+=Gc[i];gm[2]+=Bc[i];gn++}
+  gm=gn?gm.map(v=>v/gn):[.8,.8,.8];A.bgColor=gm.map(v=>v*255);
+  for(let c=0;c<3;c++)for(let i=0;i<n;i++)if(B[c][i]<0)B[c][i]=B2[c][i]>=0?B2[c][i]:gm[c];
+  const ps=box(p,lw,lh,Math.max(1,r1>>1));
+  const a0=new Float32Array(n);
+  for(let i=0;i<n;i++){if(tri[i]!==1){a0[i]=tri[i]===2?1:0;continue}
+    if(F[0][i]<0){a0[i]=ps[i];continue}
+    const dR=F[0][i]-B[0][i],dG=F[1][i]-B[1][i],dB=F[2][i]-B[2][i],L2=dR*dR+dG*dG+dB*dB;
+    const ac=clamp(((Rc[i]-B[0][i])*dR+(Gc[i]-B[1][i])*dG+(Bc[i]-B[2][i])*dB)/(L2+1e-6),0,1);
+    // ثقة اللون: إذا تشابه لون الشخص والخلفية نعتمد على النموذج بدل اللون
+    const hairy=HL&&HL[i]>.3;
+    const w=clamp((Math.sqrt(L2)-.06)/.15,0,1)*clamp(1-(bstd[i]-.04)/.1,0,1);
+    // حيث لا يُوثق باللون نجعل حدّ النموذج حاداً بدل شريط شبه شفاف تظهر منه بقايا الخلفية
+    const pr=clamp((ps[i]-.5)*3+.5,0,1);let a=w*ac+(1-w)*pr;
+    // بعيداً عن الشعر لا نسمح للّون بأن يبتعد كثيراً عن حدّ النموذج
+    const dv=hairy?.6:.25;a0[i]=clamp(a,ps[i]-dv,ps[i]+dv)}
+  // 4) مرشّح موجَّه ملوّن بنصف قطر صغير لالتصاق الحافة، ثم تطبيقه بالدقة الكاملة
+  const gr=Math.max(2,Math.round(big/256));
+  const C=guidedColor(Rc,Gc,Bc,a0,lw,lh,gr,2e-4);
+  // حدّ أقصى لامتداد القناع: الشريط والشخص فقط (مع هامش صغير)، فلا تظهر بقايا بعيدة في الخلفية
+  const lim=new Float32Array(n);for(let i=0;i<n;i++)lim[i]=tri[i]===0?0:1;const limB=box(lim,lw,lh,Math.max(1,gr));
   const fd=A.fd.data,N=W*H;const alpha=new Uint8ClampedArray(N);const fg=new Uint8ClampedArray(N*4);
   const [x0,x1,fx]=lerpMap(W,lw),[y0m,y1m,fym]=lerpMap(H,lh);
   for(let y=0;y<H;y++){const ya=y0m[y]*lw,yb=y1m[y]*lw,wy=fym[y];
-    for(let x=0;x<W;x++){const a0=ya+x0[x],a1=ya+x1[x],b0=yb+x0[x],b1=yb+x1[x],wx=fx[x];
-      const i=y*W+x,j=i*4;const R0=fd[j],G0=fd[j+1],B0=fd[j+2];const g=(.299*R0+.587*G0+.114*B0)/255;
-      let a=samp(CA,a0,a1,b0,b1,wx,wy)*g+samp(CB,a0,a1,b0,b1,wx,wy);a=a<.03?0:a>.97?1:(a-.03)/.94;alpha[i]=a*255;fg[j+3]=255;
+    for(let x=0;x<W;x++){const a0i=ya+x0[x],a1i=ya+x1[x],b0i=yb+x0[x],b1i=yb+x1[x],wx=fx[x];
+      const i=y*W+x,j=i*4;const R0=fd[j],G0=fd[j+1],B0=fd[j+2];fg[j+3]=255;
+      const L=samp(limB,a0i,a1i,b0i,b1i,wx,wy);
+      let a=0;if(L>0){a=samp(C.aR,a0i,a1i,b0i,b1i,wx,wy)*R0/255+samp(C.aG,a0i,a1i,b0i,b1i,wx,wy)*G0/255+samp(C.aB,a0i,a1i,b0i,b1i,wx,wy)*B0/255+samp(C.b,a0i,a1i,b0i,b1i,wx,wy);
+        a=clamp(a,0,1)*clamp(L*2,0,1);a=a<.05?0:a>.95?1:(a-.05)/.9}
+      alpha[i]=a*255;
       if(a>=.985||a<=.01){fg[j]=R0;fg[j+1]=G0;fg[j+2]=B0;continue}
-      const ia=1/(a>.08?a:.08),na=1-a;
-      fg[j]=(R0-na*samp(bg[0],a0,a1,b0,b1,wx,wy))*ia;fg[j+1]=(G0-na*samp(bg[1],a0,a1,b0,b1,wx,wy))*ia;fg[j+2]=(B0-na*samp(bg[2],a0,a1,b0,b1,wx,wy))*ia;
+      // إزالة لون الخلفية القديمة من الأطراف شبه الشفافة
+      const ia=1/(a>.12?a:.12),na=1-a;
+      fg[j]=(R0-na*255*samp(B[0],a0i,a1i,b0i,b1i,wx,wy))*ia;fg[j+1]=(G0-na*255*samp(B[1],a0i,a1i,b0i,b1i,wx,wy))*ia;fg[j+2]=(B0-na*255*samp(B[2],a0i,a1i,b0i,b1i,wx,wy))*ia;
     }}
   A.alpha=alpha;A.fg=fg;
 }
@@ -641,7 +730,7 @@ export async function openStudio(opts){
     const img=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error('تعذّر فتح الصورة'));
       im.src=opts.src||URL.createObjectURL(opts.file)});
     const first=!engineReady();
-    setLoad(true,first?'تجهيز الذكاء الاصطناعي':'جارٍ التحليل…',first?'يُحمَّل مرة واحدة (نحو 21 م.ب) ويعمل داخل جهازك، لا تُرسل الصورة إلى أي خادم.':'',first?0:null);
+    setLoad(true,first?'تجهيز الذكاء الاصطناعي':'جارٍ التحليل…',first?'يُحمَّل مرة واحدة (نحو 36 م.ب) ويعمل داخل جهازك، لا تُرسل الصورة إلى أي خادم.':'',first?0:null);
     try{E=await getEngine(p=>setLoad(true,null,null,p))}catch(err){engineErr=err;E=null;console.warn(err)}
     if(closed)return;
     setLoad(true,'جارٍ التحليل…','',null);

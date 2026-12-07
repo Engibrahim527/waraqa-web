@@ -9,6 +9,7 @@ const HEAVY = [
   './studio/wasm/vision_wasm_internal.js',
   './studio/wasm/vision_wasm_internal.wasm',
   './studio/models/face.b64.txt',
+  './studio/models/multi.tflite',
   './studio/models/selfie.b64.txt',
   './studio/models/hair.b64.txt'
 ];
