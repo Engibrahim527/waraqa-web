@@ -889,7 +889,7 @@ function menuSheet(){
    <div class="toggle${ui.priv?' on':''}" id="mPriv"><div class="tx"><b>جلسة خاصة</b><span>لا يُحفظ أي مستمسك على هذا الجهاز، وتُمسح الصور عند إغلاق الصفحة</span></div><div class="sw"></div></div>
    <div class="list"><button class="row" id="mWipe"><span class="ic" style="background:#F6DCD5;color:#B9432B">${ic('shield')}</span><span class="tx"><b>مسح كل الصور وبدء مشروع جديد</b><span>يحذف الصور من الصفحة والذاكرة وسجل التراجع ومن الجهاز</span></span></button></div>
    <div class="group-t">المظهر</div><div class="seg"><button data-t="system" class="${th==='system'?'on':''}">تلقائي</button><button data-t="light" class="${th==='light'?'on':''}">فاتح</button><button data-t="dark" class="${th==='dark'?'on':''}">داكن</button></div>
-   <p class="note">المعالجة كلها داخل جهازك، ولا تُرسل الصور إلى أي خادم.</p>${APP_VERSION.startsWith('__')?'':`<p class="note">الإصدار <bdi dir="ltr">${APP_VERSION}</bdi></p>`}`,b=>{
+   <p class="note">المعالجة كلها داخل جهازك، ولا تُرسل الصور إلى أي خادم.</p>${aboutHtml()}`,b=>{
     b.querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{ui.theme=x.dataset.t;applyTheme();saveSettings();menuSheet()});
     $('#mCal').onclick=calibSheet;$('#mExp').onclick=exportProject;$('#mImp').onclick=()=>{$('#projInput').value='';$('#projInput').click()};
     $('#mPriv').onclick=async()=>{ui.priv=!ui.priv;
@@ -897,7 +897,7 @@ function menuSheet(){
         toast(DB.db&&ok&&!left?'جلسة خاصة: حُذفت النسخة المحفوظة ولن يُحفظ شيء':'تعذّر حذف النسخة المحفوظة من الجهاز. امسح بيانات الموقع من إعدادات المتصفح',4000)}
       else{await saveSettings();toast('عاد الحفظ التلقائي');persist()}
       showSaveState();menuSheet()};
-    $('#mWipe').onclick=wipe;
+    $('#mWipe').onclick=wipe;const rr=$('#mRetry');if(rr)rr.onclick=()=>{closeSheet();toast('جارٍ الاتصال بالموقع…');window.AndroidBridge.retryRemote()};
   });
 }
 async function wipe(){
@@ -1577,8 +1577,15 @@ function calibSheet(){
 /* ---------- Boot ---------- */
 /* ---------- التحديث التلقائي ----------
    عند فتح التطبيق أو الرجوع إليه نتحقق من رقم الإصدار المنشور؛ إن تغيّر نعيد التحميل (العمل محفوظ تلقائياً). */
-const APP_VERSION='2026.12.07-1443';
+const APP_VERSION='2026.12.07-1501';
 let lastVerCheck=0;
+function aboutHtml(){
+  const ver=APP_VERSION.startsWith('__')?'':APP_VERSION;let src='',app='',why='',bundled=false;
+  const B=window.AndroidBridge;
+  if(B){try{app=B.appVersion?B.appVersion():''}catch(e){}try{const v=(B.source?B.source():'').split('|');bundled=v[0]==='bundled'||location.hostname.includes('androidplatform');why=v[1]||''}catch(e){bundled=location.hostname.includes('androidplatform')}}
+  else if(location.hostname.includes('androidplatform'))bundled=true;
+  src=bundled?'نسخة مضمَّنة في التطبيق (لا تتحدّث)':/github\.io$/.test(location.hostname)?'من الموقع (تتحدّث تلقائياً)':location.protocol==='file:'||location.protocol==='content:'?'ملف محلي (لا يتحدّث)':'';
+  return `<div class="group-t">عن التطبيق</div><div class="list"><div class="row" style="cursor:default"><span class="ic">${ic('info')}</span><span class="tx"><b>الإصدار <bdi dir="ltr">${ver||'—'}</bdi>${app?` · التطبيق <bdi dir="ltr">${esc(app)}</bdi>`:''}</b><span>${src}${why?`، السبب: ${esc(why)}`:''}</span></span></div>${bundled&&B&&B.retryRemote?`<button class="row" id="mRetry"><span class="ic">${ic('reset')}</span><span class="tx"><b>الاتصال بالموقع الآن</b><span>لتحميل آخر تحديث</span></span></button>`:''}</div>`}
 async function checkUpdate(){
   if(APP_VERSION.startsWith('__')||!/^https:/.test(location.protocol)||inClaude())return;
   if(Date.now()-lastVerCheck<30000)return;lastVerCheck=Date.now();
