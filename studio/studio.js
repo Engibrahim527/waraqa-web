@@ -188,9 +188,9 @@ async function nativeAlpha(A,lw,lh){
   if(!globalThis.__segDone)globalThis.__segDone=(id,ok,data,w,h)=>{const f=cb[id];if(f){delete cb[id];f(ok,data,w,h)}};
   return new Promise(res=>{
     const id='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-    const to=setTimeout(()=>{delete cb[id];A.segErr='لم يردّ خلال 45 ثانية';try{localStorage.removeItem(SEG_PENDING)}catch(e){}res(null)},45000);
+    const to=setTimeout(()=>{delete cb[id];A.segErr='لم يردّ خلال 100 ثانية';try{localStorage.removeItem(SEG_PENDING)}catch(e){}res(null)},100000);
     cb[id]=(ok,data,w,h)=>{clearTimeout(to);try{localStorage.removeItem(SEG_PENDING)}catch(e){}
-      if(!ok){console.warn('native seg:',data);A.segErr='خطأ: '+String(data).slice(0,120);return res(null)}
+      if(!ok){console.warn('native seg:',data);A.segErr=String(data).slice(0,600);return res(null)}
       const k=data.indexOf('|');A.segMode=data.slice(0,k);const img=new Image();
       img.onload=()=>{try{const c=document.createElement('canvas');c.width=lw;c.height=lh;const g=c.getContext('2d',{willReadFrequently:true});
         g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(img,0,0,lw,lh);const d=g.getImageData(0,0,lw,lh).data;
