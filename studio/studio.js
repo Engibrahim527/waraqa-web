@@ -147,6 +147,10 @@ async function analyze(img,E,onStep){
     if(p&&p.w===lw&&p.h===lh){
       // محرك أندرويد أولاً (داخل التطبيق)، ثم MODNet احتياطاً
       try{const nv=await nativeAlpha(A,lw,lh);if(nv){A.alphaLow=nv;A.segEngine='android'}}catch(err){console.warn('native seg',err)}
+      if(!A.alphaLow&&!E.modnet&&!globalThis.__WARAQA_EMBED&&A.segTried){
+        // محرك أندرويد تعذّر في هذه الصورة: نحمّل MODNet الآن احتياطاً (مرة واحدة)
+        onStep&&onStep('تعذّر محرك أندرويد، جارٍ تحميل المحرك البديل…');
+        try{E.modnet=await loadModnet(async path=>{const r=await fetch(new URL(path,BASE));if(!r.ok)throw new Error(path+' '+r.status);return new Uint8Array(await r.arrayBuffer())})}catch(err){console.warn('MODNet',err)}}
       if(!A.alphaLow&&E.modnet){try{A.alphaLow=await modnetAlpha(A,E.modnet,p.data,lw,lh);if(A.alphaLow)A.segEngine='modnet'}catch(err){console.warn('MODNet',err);A.alphaLow=null}}
       M=p.data;if(!A.alphaLow&&A.hairLow){if(A.face){try{await pause();headPass(A,E,M,lw,lh)}catch(err){console.warn(err)}}
         const hd=A.hairLow.data;for(let i=0;i<M.length;i++)if(hd[i]>M[i])M[i]=hd[i]}}}
@@ -195,7 +199,7 @@ async function nativeAlpha(A,lw,lh){
       img.onerror=()=>res(null);img.src='data:image/png;base64,'+data.slice(k+1)};
     // صورة أصغر (1280) تكفي المحرك وتقلّل الذاكرة؛ القناع يُعاد إلى دقة الصورة بالمرشّح الموجَّه لاحقاً
     const sm=canvasOf(A.full,1280),k=sm.width/A.W,f=A.face,fx=(f?(f.x0+f.x1)/2:A.W/2)*k,fy=(f?(f.y0+f.y1)/2:A.H/2)*k;
-    try{localStorage.setItem(SEG_PENDING,'1');B.segment(id,sm.toDataURL('image/jpeg',.92).split(',')[1],fx,fy)}catch(e){clearTimeout(to);delete cb[id];try{localStorage.removeItem(SEG_PENDING)}catch(e2){}res(null)}})}
+    A.segTried=true;try{localStorage.setItem(SEG_PENDING,'1');B.segment(id,sm.toDataURL('image/jpeg',.92).split(',')[1],fx,fy)}catch(e){clearTimeout(to);delete cb[id];try{localStorage.removeItem(SEG_PENDING)}catch(e2){}res(null)}})}
 
 /* MODNet على الصورة كاملة ثم على مربع حول الرأس والكتفين (دقة أعلى للشعر)، ويُدمج المربع بانتقال ناعم.
    نموذج الشخص (selfie) حارس فقط: يملأ داخل الجسم إن فاته شيء، ويحذف ما هو بعيد عن الشخص. */
