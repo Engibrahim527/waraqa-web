@@ -180,6 +180,21 @@ main.desk{flex:1;overflow:auto;overscroll-behavior:contain;padding:20px 16px 170
 .pick .big{width:50px;height:50px;border-radius:4px;border:1.5px solid var(--ink);color:var(--ink);display:grid;place-items:center}
 .pick .big svg.i{width:24px;height:24px}
 .pick small{color:var(--ink-3);font-weight:400;font-size:12px}
+.el.mark{z-index:3}.el.mark:not(.sel) img{filter:drop-shadow(0 0 .5px rgba(36,72,160,.35))}
+.mk-row{padding:0;gap:0}.mk-use{display:flex;align-items:center;gap:12px;flex:1;padding:10px 14px;text-align:right;min-width:0}
+.mk-th{width:76px;height:46px;flex:none;border-radius:4px;border:1px solid var(--line);display:grid;place-items:center;background:#fff;overflow:hidden}.mk-th img{max-width:92%;max-height:88%}
+.mini-del{width:46px;height:46px;flex:none;display:grid;place-items:center;color:#B9432B}
+.mk-prev{position:relative;min-height:120px;display:grid;place-items:center;border:1px solid var(--line);border-radius:7px;padding:12px;
+  background:#fff conic-gradient(#EEF0EE 25%,#fff 0 50%,#EEF0EE 0 75%,#fff 0) 0 0/16px 16px}
+.mk-prev canvas{max-width:100%;max-height:200px}.mk-prev span{position:absolute;inset:auto 10px 8px;font-size:12px;color:#B9432B;text-align:center}
+.mk-inks{display:flex;gap:8px;flex-wrap:wrap}.mk-inks button{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 12px;border:1px solid var(--line-2);border-radius:6px;background:var(--surface);color:var(--ink-2);font-size:13.5px}
+.mk-inks button.on{border-color:var(--ink);color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}.mk-inks span{width:16px;height:16px;border-radius:50%}
+.pad{position:fixed;inset:0;z-index:90;background:var(--bg);display:flex;flex-direction:column}
+.pad-top{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}.pad-top b{flex:1;text-align:center;font-family:var(--kufi)}.pad-top .btn{height:40px}
+.pad-area{position:relative;flex:1;margin:14px;border:1px dashed var(--line-2);border-radius:8px;background:#fff;overflow:hidden}
+.pad-area canvas{position:absolute;inset:0;touch-action:none}.pad-line{position:absolute;left:8%;right:8%;bottom:28%;border-bottom:1px solid #C9CCD0;pointer-events:none}
+.pad-bar{display:flex;gap:8px;justify-content:center;padding:0 14px 16px;flex-wrap:wrap}.pad-bar button{display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 13px;border:1px solid var(--line-2);border-radius:6px;background:var(--surface);color:var(--ink-2)}
+.pad-bar button.on{border-color:var(--ink);color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}.pad-bar span{width:16px;height:16px;border-radius:50%}
 .field{display:block;margin-bottom:12px}
 .field span{display:block;font-size:12.5px;color:var(--ink-2);margin-bottom:6px;font-weight:500}
 .field input{width:100%;height:44px;border-radius:5px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink);padding:0 12px;font:inherit;font-variant-numeric:tabular-nums}
@@ -353,6 +368,7 @@ const SAFE=4; // مم: هامش لا تطبعه أغلب الطابعات
 
 /* ---------- Icons ---------- */
 const P={
+ pen:'<path d="M3 21c3-1 4.5-3.5 6-6l9.5-9.5a2.1 2.1 0 0 1 3 3L12 18c-2.5 1.5-5 2.5-9 3z"/><path d="M15 6l3 3"/>',
  menu:'<path d="M4 7h16M4 12h16M4 17h10"/>',
  undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
  redo:'<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
@@ -482,7 +498,7 @@ function persist(){
   },500);
 }
 function projectData(){const used=new Set(state.els.map(e=>e.img).filter(Boolean));const imgs={};
-  used.forEach(id=>{const m=images.get(id);if(m)imgs[id]={src:m.src,orig:m.orig,params:m.params,w:m.w,h:m.h,studio:m.studio||null}});
+  used.forEach(id=>{const m=images.get(id);if(m)imgs[id]={src:m.src,orig:m.orig,params:m.params,w:m.w,h:m.h,studio:m.studio||null,mark:m.mark||null}});
   return {app:'waraqa',v:2,state,images:imgs,active}}
 const saveSettings=()=>DB.set('settings',{theme:ui.theme,priv:ui.priv,calib:ui.calib,cutLines:ui.cutLines,dpi:ui.dpi});
 function loadImg(src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src})}
@@ -553,7 +569,7 @@ function deletePage(i){
 function setActive(i){if(active===i)return;active=i;document.querySelectorAll('.page-wrap').forEach((w,k)=>w.classList.toggle('active',k===i))}
 function elNode(e,flag){
   const d=document.createElement('div');
-  d.className='el'+(e.id===sel?' sel':'')+(e.locked?' locked':'')+(synced(e)?' linked':'')+(flag?' flag':'');d.dataset.id=e.id;
+  d.className='el'+(e.kind==='mark'?' mark':'')+(e.id===sel?' sel':'')+(e.locked?' locked':'')+(synced(e)?' linked':'')+(flag?' flag':'');d.dataset.id=e.id;
   if(e.type==='slot'){
     const fs=Math.max(8,Math.min(15,Math.min(e.w,e.h)*S*0.11));
     d.innerHTML=`<div class="slot" style="font-size:${fs}px"><span class="pl">+</span><span class="nm">${esc(e.label)}</span><span class="sz">${e.side?(e.side==='front'?'الوجه الأمامي':'الوجه الخلفي')+'<br>':''}<bdi dir="ltr">${fmt(e.w)} × ${fmt(e.h)}</bdi> مم</span></div>`;
@@ -617,7 +633,7 @@ function updSelbar(){
   const sub=dpi<150?'<span style="color:#B9432B">دقة منخفضة</span>':synced(e)?'<span>مربوط بالوجه الآخر</span>':`<span>${esc(e.label||'صورة')}</span>`;
   const html=`<div class="dims"><b><bdi dir="ltr">${fmt(bw)} × ${fmt(bh)}</bdi> مم</b>${sub}</div>
    <button data-a="del" class="danger">${ic('trash')}حذف</button>
-   ${isImg?`<button data-a="edit">${ic('crop')}تعديل</button>`:`<button data-a="fill">${ic('camera')}تصوير</button>`}
+   ${isImg?`<button data-a="edit">${ic(e.kind==='mark'?'pen':'crop')}${e.kind==='mark'?'اللون':'تعديل'}</button>`:`<button data-a="fill">${ic('camera')}تصوير</button>`}
    <button data-a="size">${ic('size')}المقاس</button>
    <button data-a="rot">${ic('rotate')}تدوير</button>
    <button data-a="dup">${ic('copy')}تكرار</button>
@@ -739,8 +755,9 @@ function addSheet(){
      <button class="row" id="aAll"><span class="ic">${ic('tpl')}</span><span class="tx"><b>كل القوالب</b><span>الجنسية، الأحوال المدنية، التموينية، إجازة السياقة، وقوالبك</span></span><span class="end">${ic('chev')}</span></button></div>
     <div class="group-t">أخرى</div><div class="list">
      <button class="row" id="aPhoto"><span class="ic">${ic('user')}</span><span class="tx"><b>صورة شخصية</b><span>إزالة الخلفية وقص تلقائي حسب الجهة: جواز، تأشيرة، 4×6، بدلة رسمية</span></span></button>
+     <button class="row" id="aMark"><span class="ic">${ic('pen')}</span><span class="tx"><b>التوقيع والختم</b><span>صوّر توقيعك أو ختمك أو ارسمه، ثم ضعه فوق أي مستند بحجمه الحقيقي</span></span></button>
      <button class="row" id="aFree"><span class="ic">${ic('image')}</span><span class="tx"><b>ورقة أو صورة بحجم حر</b><span>تحدّد مقاسها بنفسك بعد الإضافة</span></span></button></div>`,b=>{
-    bindTplRows(b);$('#aAll').onclick=()=>tplSheet();$('#aPhoto').onclick=photoSheet;$('#aFree').onclick=()=>openPicker({});
+    bindTplRows(b);$('#aAll').onclick=()=>tplSheet();$('#aPhoto').onclick=photoSheet;$('#aFree').onclick=()=>openPicker({});$('#aMark').onclick=marksSheet;
   });
 }
 function paperSheet(){
@@ -996,7 +1013,137 @@ async function addFree(r){
   state.els.push(e);active=pi;sel=e.id;commit();render();scrollToPage(pi);
   toast('الحجم الحالي تقديري. حدّد المقاس الحقيقي من زر «المقاس»',3500);
 }
+/* ---------- التوقيع والختم ----------
+   مكتبة في الهاتف (IndexedDB «marks»)، تُضاف منها العلامة فوق أي مستند بحجمها الحقيقي.
+   من صورة: تُزال خلفية الورق (تطبيع الإضاءة ثم شفافية حسب قتامة الحبر) ويُستخرج لون الحبر الحقيقي.
+   أو رسم بالإصبع. لا يُرسل شيء إلى أي خادم. */
+const MARK_MM={sig:45,stamp:38};
+const INKS=[['orig','الأصلي',null],['black','أسود','#111418'],['blue','أزرق','#1C3FA8'],['red','أحمر','#B3261E']];
+async function marksLoad(){const v=await DB.get('marks');return Array.isArray(v)?v:[]}
+async function marksSave(list){if(ui.priv)return false;return DB.set('marks',list)}
+const memMarks=[]; // في الجلسة الخاصة لا يُحفظ شيء في الهاتف
+function hexRgb(h){return [1,3,5].map(i=>parseInt(h.slice(i,i+2),16))}
+function recolor(origImg,ink){const c=document.createElement('canvas');c.width=origImg.width;c.height=origImg.height;const g=c.getContext('2d');g.drawImage(origImg,0,0);
+  if(ink==='orig')return c;const [r,gg,b]=hexRgb(INKS.find(x=>x[0]===ink)[2]);const d=g.getImageData(0,0,c.width,c.height),p=d.data;
+  for(let i=0;i<p.length;i+=4){p[i]=r;p[i+1]=gg;p[i+2]=b}g.putImageData(d,0,0);return c}
+/* إزالة خلفية الورق: s∈[0,1] قوة الإزالة */
+function extractInk(img,s){
+  const big=Math.max(img.width,img.height),k=Math.min(1,1600/big);const W=Math.max(1,Math.round(img.width*k)),H=Math.max(1,Math.round(img.height*k));
+  const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(img,0,0,W,H);
+  const d=g.getImageData(0,0,W,H),p=d.data;
+  // إضاءة الورق: صورة مصغّرة، ثم أقصى قيمة محلية (الورق أفتح من الحبر) ثم تنعيم
+  const sw=Math.max(4,Math.round(W/24)),sh=Math.max(4,Math.round(H/24));const sc=document.createElement('canvas');sc.width=sw;sc.height=sh;const sg=sc.getContext('2d',{willReadFrequently:true});sg.drawImage(c,0,0,sw,sh);
+  let bg=sg.getImageData(0,0,sw,sh).data.slice();
+  const pass=(src,fn)=>{const o=new Uint8ClampedArray(src.length);for(let y=0;y<sh;y++)for(let x=0;x<sw;x++)for(let ch=0;ch<3;ch++){let v=fn===0?0:0,n=0;
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=Math.min(sw-1,Math.max(0,x+dx)),yy=Math.min(sh-1,Math.max(0,y+dy));const q=src[(yy*sw+xx)*4+ch];if(fn===0)v=Math.max(v,q);else{v+=q;n++}}
+      o[(y*sw+x)*4+ch]=fn===0?v:v/n}return o};
+  bg=pass(pass(pass(bg,0),0),1);
+  const t0=0.05+0.17*s,t1=t0+0.2;const A=new Float32Array(W*H);let minx=W,miny=H,maxx=-1,maxy=-1;
+  for(let y=0;y<H;y++){const fy=Math.min(sh-1.001,Math.max(0,(y+.5)/H*sh-.5)),y0=fy|0,ay=fy-y0;
+    for(let x=0;x<W;x++){const fx=Math.min(sw-1.001,Math.max(0,(x+.5)/W*sw-.5)),x0=fx|0,ax=fx-x0;const i=(y*W+x)*4;const rr=[0,0,0];
+      for(let ch=0;ch<3;ch++){const b00=bg[(y0*sw+x0)*4+ch],b01=bg[(y0*sw+x0+1)*4+ch],b10=bg[((y0+1)*sw+x0)*4+ch],b11=bg[((y0+1)*sw+x0+1)*4+ch];
+        const b=(b00*(1-ax)+b01*ax)*(1-ay)+(b10*(1-ax)+b11*ax)*ay;rr[ch]=Math.min(1,p[i+ch]/Math.max(30,b))}
+      const ab=[1-rr[0],1-rr[1],1-rr[2]],m=Math.max(ab[0],ab[1],ab[2]),lum=.3*ab[0]+.59*ab[1]+.11*ab[2];
+      const dark=Math.max(lum,m*.8);let a=(dark-t0)/(t1-t0);a=a<0?0:a>1?1:a*a*(3-2*a);A[y*W+x]=a;
+      // لون الحبر: القناة الأكثر امتصاصاً تصير صفراً والبقية بالنسبة نفسها، فيحافظ الأزرق والأحمر على لونهما
+      for(let ch=0;ch<3;ch++)p[i+ch]=Math.round(255*(1-ab[ch]/Math.max(m,1e-3))*0.85);
+      p[i+3]=Math.round(a*255);
+      if(a>.25){if(x<minx)minx=x;if(x>maxx)maxx=x;if(y<miny)miny=y;if(y>maxy)maxy=y}}}
+  if(maxx<0)return null;
+  g.putImageData(d,0,0);
+  const mg=Math.round(Math.max(maxx-minx,maxy-miny)*.04)+2;minx=Math.max(0,minx-mg);miny=Math.max(0,miny-mg);maxx=Math.min(W-1,maxx+mg);maxy=Math.min(H-1,maxy+mg);
+  const o=document.createElement('canvas');o.width=maxx-minx+1;o.height=maxy-miny+1;o.getContext('2d').drawImage(c,minx,miny,o.width,o.height,0,0,o.width,o.height);
+  return o}
+function marksSheet(){
+  (async()=>{
+    const list=ui.priv?memMarks:await marksLoad();
+    const rows=list.map(m=>`<div class="row mk-row"><button class="mk-use" data-use="${m.id}"><span class="mk-th"><img src="${m.src}" alt=""></span><span class="tx"><b>${esc(m.name)}</b><span>${m.kind==='stamp'?'ختم':'توقيع'}، عرضه ${fmt(m.mm)} مم</span></span></button><button class="mini-del" data-del="${m.id}" aria-label="حذف">${ic('trash')}</button></div>`).join('');
+    openSheet('التوقيع والختم',ui.priv?'جلسة خاصة: لن يُحفظ في الهاتف':'يُحفظ في هذا الهاتف فقط، ولا يُرسل إلى أي خادم',
+     `<div class="pick"><button id="mkDraw"><span class="big">${ic('pen')}</span>ارسم توقيعك<small>بإصبعك على الشاشة</small></button><button id="mkCam"><span class="big">${ic('camera')}</span>صوّره<small>توقيع أو ختم على ورقة</small></button></div>
+      <button class="btn ghost wide" id="mkGal" style="margin-top:10px">${ic('image')}اختر صورة من المعرض</button>
+      ${list.length?`<div class="group-t">المحفوظة: اضغط لإضافتها إلى الصفحة</div><div class="list">${rows}</div>`:`<p class="note">صوّر توقيعك على ورقة بيضاء أو ختمك، فتُزال الخلفية ويبقى الحبر فقط، ثم ضعه فوق أي مستند بحجمه الحقيقي.</p>`}`,b=>{
+      $('#mkDraw').onclick=()=>{closeSheet();drawPad()};
+      const pick=cam=>{closeSheet();pickFile(cam,f=>openEditor({file:f,aspect:null,title:'حدّد التوقيع أو الختم',done:r=>markProcess(r.src)}))};
+      $('#mkCam').onclick=()=>pick(true);$('#mkGal').onclick=()=>pick(false);
+      b.querySelectorAll('[data-use]').forEach(x=>x.onclick=()=>{const m=list.find(q=>q.id===x.dataset.use);if(m){closeSheet();insertMark(m)}});
+      b.querySelectorAll('[data-del]').forEach(x=>x.onclick=async()=>{const i=list.findIndex(q=>q.id===x.dataset.del);if(i<0)return;list.splice(i,1);if(!ui.priv)await marksSave(list);toast('حُذف من المكتبة');marksSheet()});
+    });
+  })();
+}
+async function markProcess(src,preset){
+  const img=await loadImg(src);const st={kind:preset&&preset.kind||'sig',ink:'orig',s:.5,name:'',out:null};
+  openSheet('تجهيز التوقيع أو الختم','تُزال خلفية الورق ويبقى الحبر فقط',
+   `<div class="mk-prev"><canvas id="mkC"></canvas><span id="mkMsg"></span></div>
+    <div class="seg" id="mkKind" style="margin-top:12px"><button data-k="sig">توقيع</button><button data-k="stamp">ختم</button></div>
+    <div class="group-t">لون الحبر</div><div class="mk-inks" id="mkInk">${INKS.map(x=>`<button data-i="${x[0]}"><span style="background:${x[2]||'conic-gradient(#1C3FA8 0 33%,#111418 0 66%,#B3261E 0)'}"></span>${x[1]}</button>`).join('')}</div>
+    <label class="field" style="margin-top:12px"><span>قوة إزالة الخلفية: زِدها إن بقيت بقع من الورق، وقلّلها إن اختفت أجزاء من الحبر</span><input type="range" id="mkS" min="0" max="1" step="0.05" value="0.5" style="height:auto;padding:0;border:0;background:none"></label>
+    <label class="field"><span>الاسم (اختياري)</span><input id="mkName" placeholder="مثلاً: توقيعي، ختم المكتب" maxlength="40"></label>
+    <button class="btn primary wide" id="mkOk">${ic('check')}حفظ وإضافة إلى الصفحة</button>`,b=>{
+    const cv=$('#mkC');let t;
+    const run=()=>{clearTimeout(t);t=setTimeout(()=>{const o=extractInk(img,st.s);st.out=o;
+      if(!o){cv.width=cv.height=0;$('#mkMsg').textContent='لم يُعثر على حبر واضح، قلّل قوة الإزالة أو صوّر بإضاءة أفضل';return}
+      $('#mkMsg').textContent='';const r=recolor(o,st.ink);cv.width=r.width;cv.height=r.height;cv.getContext('2d').drawImage(r,0,0)},60)};
+    const sync=()=>{b.querySelectorAll('[data-k]').forEach(x=>x.classList.toggle('on',x.dataset.k===st.kind));b.querySelectorAll('[data-i]').forEach(x=>x.classList.toggle('on',x.dataset.i===st.ink))};
+    b.querySelectorAll('[data-k]').forEach(x=>x.onclick=()=>{st.kind=x.dataset.k;sync()});
+    b.querySelectorAll('[data-i]').forEach(x=>x.onclick=()=>{st.ink=x.dataset.i;sync();run()});
+    $('#mkS').oninput=e=>{st.s=+e.target.value;run()};
+    $('#mkOk').onclick=async()=>{if(!st.out){toast('لا يوجد حبر لحفظه');return}
+      const orig=st.out.toDataURL('image/png'),cur=st.ink==='orig'?orig:recolor(st.out,st.ink).toDataURL('image/png');
+      const m={id:uid(),kind:st.kind,name:$('#mkName').value.trim()||(st.kind==='stamp'?'ختم':'توقيع'),src:cur,orig,ink:st.ink,w:st.out.width,h:st.out.height,mm:MARK_MM[st.kind],t:Date.now()};
+      await keepMark(m);closeSheet();insertMark(m)};
+    sync();run();
+  });
+}
+async function keepMark(m){if(ui.priv){memMarks.unshift(m);return}const list=await marksLoad();list.unshift(m);if(!(await marksSave(list)))toast('تعذّر الحفظ في المكتبة، لكنه أُضيف إلى الصفحة',3000)}
+async function insertMark(m){
+  const id=uid();await registerImage(id,{src:m.src,orig:m.orig,params:null,w:m.w,h:m.h,mark:{kind:m.kind,ink:m.ink||'orig'}});
+  const [pw,ph]=paperMM();ensurePage(active);const w=m.mm,h=w*m.h/m.w;
+  const e={id:uid(),type:'image',kind:'mark',page:state.pages[active],img:id,cx:pw/2,cy:ph*.62,w,h,rot:0,locked:false,label:m.name,side:'',link:null};
+  for(let g=0;g<12&&elsOn(e.page).some(o=>o.kind==='mark'&&Math.abs(o.cx-e.cx)<8&&Math.abs(o.cy-e.cy)<8);g++){e.cy+=Math.max(h,14)+4;if(e.cy>ph-20){e.cy=ph*.3;e.cx+=12}}
+  clampEl(e);state.els.push(e);sel=e.id;commit();render();scrollToPage(active);
+  toast('اسحبه فوق مكان التوقيع، وكبّره أو صغّره من الزاوية',3500);
+}
+function markEditSheet(eid){
+  const e=getEl(eid),m=e&&images.get(e.img);if(!m||!m.mark)return;
+  openSheet(e.label||'توقيع','العرض الحالي '+fmt(e.w)+' مم',`<div class="group-t">لون الحبر</div><div class="mk-inks">${INKS.map(x=>`<button data-i="${x[0]}" class="${(m.mark.ink||'orig')===x[0]?'on':''}"><span style="background:${x[2]||'conic-gradient(#1C3FA8 0 33%,#111418 0 66%,#B3261E 0)'}"></span>${x[1]}</button>`).join('')}</div>
+    <div class="group-t">العرض بالمليمتر</div><div class="seg">${[30,40,50,60].map(v=>`<button data-w="${v}" class="${Math.round(e.w)===v?'on':''}">${v}</button>`).join('')}</div>
+    <p class="note">يمكنك أيضاً سحب الزاوية لتغيير الحجم، أو «المقاس» لإدخاله بدقة.</p>`,b=>{
+    b.querySelectorAll('[data-i]').forEach(x=>x.onclick=async()=>{const oi=await loadImg(m.orig||m.src);const src=recolor(oi,x.dataset.i).toDataURL('image/png');
+      const nid=uid();await registerImage(nid,{...m,img:undefined,src,mark:{...m.mark,ink:x.dataset.i}});state.els.filter(q=>q.img===e.img).forEach(q=>q.img=nid);commit();render();markEditSheet(eid)});
+    b.querySelectorAll('[data-w]').forEach(x=>x.onclick=()=>{const f=+x.dataset.w/e.w;e.w*=f;e.h*=f;clampEl(e);commit();render();markEditSheet(eid)});
+  });
+}
+function drawPad(){
+  const ov=document.createElement('div');ov.className='pad';ov.innerHTML=`<div class="pad-top"><button class="btn ghost" data-x="close">إلغاء</button><b>وقّع داخل الإطار</b><button class="btn primary" data-x="ok">${ic('check')}تم</button></div>
+   <div class="pad-area"><canvas></canvas><span class="pad-line"></span></div>
+   <div class="pad-bar"><button data-c="#111418" class="on"><span style="background:#111418"></span>أسود</button><button data-c="#1C3FA8"><span style="background:#1C3FA8"></span>أزرق</button><button data-x="undo">${ic('undo')}تراجع</button><button data-x="clear">${ic('broom')}مسح</button></div>`;
+  document.body.appendChild(ov);
+  const cv=ov.querySelector('canvas'),area=ov.querySelector('.pad-area');let color='#111418';const strokes=[];let cur=null;const R=Math.min(3,window.devicePixelRatio||1);
+  const size=()=>{const r=area.getBoundingClientRect();cv.width=r.width*R;cv.height=r.height*R;cv.style.width=r.width+'px';cv.style.height=r.height+'px';paint()};
+  const seg=(g,s,k)=>{const P=s.pts;g.strokeStyle=s.c;g.fillStyle=s.c;g.lineCap='round';g.lineJoin='round';
+    if(P.length===1){g.beginPath();g.arc(P[0][0]*k,P[0][1]*k,P[0][2]*k/2,0,7);g.fill();return}
+    for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i];g.lineWidth=b[2]*k;g.beginPath();
+      if(i>1){const z=P[i-2];g.moveTo((z[0]+a[0])/2*k,(z[1]+a[1])/2*k);g.quadraticCurveTo(a[0]*k,a[1]*k,(a[0]+b[0])/2*k,(a[1]+b[1])/2*k)}else{g.moveTo(a[0]*k,a[1]*k);g.lineTo((a[0]+b[0])/2*k,(a[1]+b[1])/2*k)}g.stroke()}};
+  const paint=()=>{const g=cv.getContext('2d');g.clearRect(0,0,cv.width,cv.height);strokes.forEach(s=>seg(g,s,R))};
+  const pos=ev=>{const r=cv.getBoundingClientRect();return [ev.clientX-r.left,ev.clientY-r.top]};
+  const base=()=>Math.max(2.2,Math.min(4,cv.width/R/170));
+  cv.addEventListener('pointerdown',ev=>{ev.preventDefault();cv.setPointerCapture(ev.pointerId);const [x,y]=pos(ev);cur={c:color,pts:[[x,y,base()]],t:performance.now()};strokes.push(cur);paint()});
+  cv.addEventListener('pointermove',ev=>{if(!cur)return;const [x,y]=pos(ev);const l=cur.pts[cur.pts.length-1];const dd=Math.hypot(x-l[0],y-l[1]);if(dd<1.2)return;
+    const now=performance.now(),v=dd/Math.max(1,now-cur.t);cur.t=now;const w=base()*Math.max(.55,Math.min(1.35,1.5-v*.45));cur.pts.push([x,y,l[2]*.6+w*.4]);paint()});
+  const end=()=>{cur=null};cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+  const close=()=>{window.removeEventListener('resize',size);ov.remove()};
+  ov.addEventListener('click',async ev=>{const b=ev.target.closest('button');if(!b)return;
+    if(b.dataset.c){color=b.dataset.c;ov.querySelectorAll('[data-c]').forEach(x=>x.classList.toggle('on',x===b))}
+    const x=b.dataset.x;if(x==='close')close();if(x==='undo'){strokes.pop();paint()}if(x==='clear'){strokes.length=0;paint()}
+    if(x==='ok'){if(!strokes.length){toast('وقّع أولاً');return}
+      let a=1e9,bb=1e9,c=-1e9,d=-1e9;strokes.forEach(s=>s.pts.forEach(p=>{a=Math.min(a,p[0]-p[2]);bb=Math.min(bb,p[1]-p[2]);c=Math.max(c,p[0]+p[2]);d=Math.max(d,p[1]+p[2])}));
+      const k=4,mg=6,o=document.createElement('canvas');o.width=Math.ceil((c-a+2*mg)*k);o.height=Math.ceil((d-bb+2*mg)*k);const g=o.getContext('2d');g.translate((mg-a)*k,(mg-bb)*k);strokes.forEach(s=>seg(g,s,k));
+      const src=o.toDataURL('image/png');const ink=color==='#1C3FA8'?'blue':'black';
+      const m={id:uid(),kind:'sig',name:'توقيعي',src,orig:src,ink,w:o.width,h:o.height,mm:MARK_MM.sig,t:Date.now()};close();await keepMark(m);insertMark(m)}});
+  window.addEventListener('resize',size);requestAnimationFrame(size);
+}
 async function editImage(eid){
+  {const e0=getEl(eid);if(e0&&e0.kind==='mark')return markEditSheet(eid)}
   const e=getEl(eid);const m=e&&images.get(e.img);if(!m)return;
   if(m.studio){openPhotoStudio({src:m.studio.orig,spec:m.studio.spec,settings:m.studio.settings,replaceImg:e.img});return}
   const oldId=e.img;
@@ -1385,14 +1532,14 @@ function runChecks(){
     if(l<-E||t<-E||r>pw+E||b>ph+E)out.push({lv:'err',t:`«${nameOf(e)}»${where} يخرج عن حدود الورقة وسيُقصّ`,id:e.id});
     else if(l<SAFE-E||t<SAFE-E||r>pw-SAFE+E||b>ph-SAFE+E)out.push({lv:'warn',t:`«${nameOf(e)}»${where} أقرب من ${SAFE} مم إلى الحافة، وأغلب الطابعات لا تطبع هناك`,id:e.id});
     if(e.type==='slot')out.push({lv:'warn',t:`قالب «${nameOf(e)}»${where} فارغ ولن يُطبع`,id:e.id});
-    const dpi=effDpi(e);
+    const dpi=e.kind==='mark'?999:effDpi(e);
     if(dpi<120)out.push({lv:'err',t:`دقة «${nameOf(e)}» منخفضة جداً (نحو ${Math.round(dpi)} نقطة/إنش)، ستظهر الطباعة مشوّشة. صوّره من مسافة أقرب`,id:e.id});
     else if(dpi<200)out.push({lv:'warn',t:`دقة «${nameOf(e)}» متوسطة (نحو ${Math.round(dpi)} نقطة/إنش)، قد تظهر الحروف الصغيرة غير حادة`,id:e.id});
   });
   state.pages.forEach((pid,i)=>{const L=elsOn(pid);
     for(let a=0;a<L.length;a++)for(let b=a+1;b<L.length;b++){const A=L[a],B=L[b];const [aw,ah]=bbox(A),[bw2,bh2]=bbox(B);
       const ox=Math.min(A.cx+aw/2,B.cx+bw2/2)-Math.max(A.cx-aw/2,B.cx-bw2/2),oy=Math.min(A.cy+ah/2,B.cy+bh2/2)-Math.max(A.cy-ah/2,B.cy-bh2/2);
-      if(ox>0.5&&oy>0.5)out.push({lv:'warn',t:`«${nameOf(A)}» يتداخل مع «${nameOf(B)}» في ${pageName(i)}`,id:B.id})}
+      if(ox>0.5&&oy>0.5&&A.kind!=='mark'&&B.kind!=='mark')out.push({lv:'warn',t:`«${nameOf(A)}» يتداخل مع «${nameOf(B)}» في ${pageName(i)}`,id:B.id})}
   });
   const empty=state.pages.map((p,i)=>i).filter(i=>!state.els.some(e=>e.page===state.pages[i]&&e.type==='image'));
   if(empty.length&&state.els.some(e=>e.type==='image')){
@@ -1418,11 +1565,11 @@ function renderPage(i,dpi,cut){
   const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.imageSmoothingQuality='high';
   if(i==null)return c;
   applyCalib(g,c);
-  elsOn(state.pages[i]).forEach(e=>{
+  elsOn(state.pages[i]).slice().sort((a,b)=>(a.kind==='mark')-(b.kind==='mark')).forEach(e=>{
     const m=e.type==='image'&&images.get(e.img);if(!m)return;
     g.save();g.translate(e.cx*k,e.cy*k);g.rotate(e.rot*Math.PI/180);
     g.drawImage(m.img,-e.w/2*k,-e.h/2*k,e.w*k,e.h*k);
-    if(cut){g.strokeStyle='rgba(0,0,0,.4)';g.lineWidth=Math.max(1,k*0.12);g.setLineDash([k*1.2,k*1]);g.strokeRect(-e.w/2*k,-e.h/2*k,e.w*k,e.h*k)}
+    if(cut&&e.kind!=='mark'){g.strokeStyle='rgba(0,0,0,.4)';g.lineWidth=Math.max(1,k*0.12);g.setLineDash([k*1.2,k*1]);g.strokeRect(-e.w/2*k,-e.h/2*k,e.w*k,e.h*k)}
     g.restore();
   });
   return c;
@@ -1596,7 +1743,7 @@ function calibSheet(){
 /* ---------- Boot ---------- */
 /* ---------- التحديث التلقائي ----------
    عند فتح التطبيق أو الرجوع إليه نتحقق من رقم الإصدار المنشور؛ إن تغيّر نعيد التحميل (العمل محفوظ تلقائياً). */
-const APP_VERSION='2026.12.08-2100';
+const APP_VERSION='2026.12.08-2230';
 let lastVerCheck=0;
 function aboutHtml(){
   const ver=APP_VERSION.startsWith('__')?'':APP_VERSION;let src='',app='',why='',bundled=false;
