@@ -143,7 +143,9 @@ async function analyze(img,E,onStep){
     let p=null,hh=null;try{p=segCopy(E.selfie,low,0);hh=segCopy(E.hair,low,-1)}catch(err){console.warn(err);A.aiErr=err}
     if(hh&&hh.w===lw&&hh.h===lh)A.hairLow={data:hh.data.slice(),w:lw,h:lh};
     if(p&&p.w===lw&&p.h===lh){
-      if(E.modnet){try{A.alphaLow=await modnetAlpha(A,E.modnet,p.data,lw,lh)}catch(err){console.warn('MODNet',err);A.alphaLow=null}}
+      // محرك أندرويد أولاً (داخل التطبيق)، ثم MODNet احتياطاً
+      try{const nv=await nativeAlpha(A,lw,lh);if(nv){A.alphaLow=nv;A.segEngine='android'}}catch(err){console.warn('native seg',err)}
+      if(!A.alphaLow&&E.modnet){try{A.alphaLow=await modnetAlpha(A,E.modnet,p.data,lw,lh);if(A.alphaLow)A.segEngine='modnet'}catch(err){console.warn('MODNet',err);A.alphaLow=null}}
       M=p.data;if(!A.alphaLow&&A.hairLow){if(A.face){try{await pause();headPass(A,E,M,lw,lh)}catch(err){console.warn(err)}}
         const hd=A.hairLow.data;for(let i=0;i<M.length;i++)if(hd[i]>M[i])M[i]=hd[i]}}}
   A.hasMatte=!!M;
@@ -152,6 +154,28 @@ async function analyze(img,E,onStep){
   return A;
 }
 const pause=()=>new Promise(r=>setTimeout(r,16));
+
+/* فصل الخلفية بمحرك أندرويد (Google ML Kit) عبر AndroidBridge في تطبيق ورقة.
+   يُعيد قناعاً بدقة lw×lh، أو null إن لم يتوفر (المتصفح، أو نسخة تطبيق قديمة، أو لم يُنزَّل النموذج بعد). */
+export function nativeSegState(){try{const B=globalThis.AndroidBridge;return B&&typeof B.segState==='function'?String(B.segState()):'none'}catch(e){return 'none'}}
+function nativeAlpha(A,lw,lh){
+  const B=globalThis.AndroidBridge,st=nativeSegState();
+  if(!B||typeof B.segment!=='function'||(st!=='ready'&&st!=='downloading'))return Promise.resolve(null);
+  const cb=globalThis.__segCb||(globalThis.__segCb={});
+  if(!globalThis.__segDone)globalThis.__segDone=(id,ok,data,w,h)=>{const f=cb[id];if(f){delete cb[id];f(ok,data,w,h)}};
+  return new Promise(res=>{
+    const id='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    const to=setTimeout(()=>{delete cb[id];res(null)},45000);
+    cb[id]=(ok,data,w,h)=>{clearTimeout(to);
+      if(!ok){console.warn('native seg:',data);return res(null)}
+      const k=data.indexOf('|');A.segMode=data.slice(0,k);const img=new Image();
+      img.onload=()=>{try{const c=document.createElement('canvas');c.width=lw;c.height=lh;const g=c.getContext('2d',{willReadFrequently:true});
+        g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(img,0,0,lw,lh);const d=g.getImageData(0,0,lw,lh).data;
+        const out=new Float32Array(lw*lh);let on=0;for(let i=0;i<out.length;i++){out[i]=d[i*4]/255;if(out[i]>.5)on++}
+        res(on>out.length*.01?out:null)}catch(e){res(null)}};
+      img.onerror=()=>res(null);img.src='data:image/png;base64,'+data.slice(k+1)};
+    const f=A.face,fx=f?(f.x0+f.x1)/2:A.W/2,fy=f?(f.y0+f.y1)/2:A.H/2;
+    try{B.segment(id,A.full.toDataURL('image/jpeg',.93).split(',')[1],fx,fy)}catch(e){clearTimeout(to);delete cb[id];res(null)}})}
 
 /* MODNet على الصورة كاملة ثم على مربع حول الرأس والكتفين (دقة أعلى للشعر)، ويُدمج المربع بانتقال ناعم.
    نموذج الشخص (selfie) حارس فقط: يملأ داخل الجسم إن فاته شيء، ويحذف ما هو بعيد عن الشخص. */
@@ -756,7 +780,7 @@ export async function openStudio(opts){
        <div class="st-row sws">${BGS.map(([c,n])=>`<button class="st-sw${!st.keepBg&&st.bg.toUpperCase()===c?' on':''}" style="background:${c}" data-bg="${c}" aria-label="${n}" title="${n}">${allowed.includes(c)?'<span style="position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);width:6px;height:6px;border-radius:50%;background:#7fbf8a"></span>':''}</button>`).join('')}
         <span class="st-sw${!st.keepBg&&!BGS.some(b=>b[0]===st.bg.toUpperCase())?' on':''}" style="background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)" title="لون آخر"><input type="color" value="${st.bg}" aria-label="لون آخر"></span>
         <button class="st-sw orig${st.keepBg?' on':''}" data-keep="1" aria-label="الخلفية الأصلية" title="الخلفية الأصلية"></button></div>
-       ${A&&!A.hasMatte?'<p class="st-note">إزالة الخلفية غير متاحة لهذه الصورة، تُستخدم الخلفية الأصلية.</p>':''}
+       ${A&&!A.hasMatte?'<p class="st-note">إزالة الخلفية غير متاحة لهذه الصورة، تُستخدم الخلفية الأصلية.</p>':''}${A&&A.hasMatte?`<p class="st-note">محرك الفصل: ${A.segEngine==='android'?'محرك أندرويد (Google ML Kit)':A.segEngine==='modnet'?'MODNet داخل الصفحة':'الطريقة البديلة'}${A.segEngine!=='android'&&nativeSegState()==='downloading'?'. محرك أندرويد يُنزَّل الآن، أعد فتح الصورة بعد قليل':''}${A.segEngine!=='android'&&nativeSegState()==='unavailable'?'. محرك أندرويد غير متاح على هذا الهاتف (يحتاج خدمات Google Play)':''}.</p>`:''}
        <p class="st-note">النقطة الخضراء تحت اللون تعني أنه مقبول لـ «${nm(spec.name)}». ${spec.note?esc(spec.note):''}</p>`;
       P.querySelectorAll('[data-bg]').forEach(b=>b.onclick=()=>{const was=st.keepBg;st.bg=b.dataset.bg;st.keepBg=false;if(was)rebuild();draw();panel()});
       P.querySelector('input[type=color]').oninput=e=>{const was=st.keepBg;st.bg=e.target.value.toUpperCase();st.keepBg=false;if(was)rebuild();draw()};
