@@ -1596,7 +1596,7 @@ function calibSheet(){
 /* ---------- Boot ---------- */
 /* ---------- التحديث التلقائي ----------
    عند فتح التطبيق أو الرجوع إليه نتحقق من رقم الإصدار المنشور؛ إن تغيّر نعيد التحميل (العمل محفوظ تلقائياً). */
-const APP_VERSION='2026.12.08-1630';
+const APP_VERSION='2026.12.08-1700';
 let lastVerCheck=0;
 function aboutHtml(){
   const ver=APP_VERSION.startsWith('__')?'':APP_VERSION;let src='',app='',why='',bundled=false;
@@ -1620,6 +1620,9 @@ function webUpdateSheet(info){
     b.querySelector('#uNow').onclick=()=>{try{localStorage.setItem('waraqa-updated',info.v)}catch(e){}closeSheet();toast('جارٍ تحديث ورقة…');setTimeout(()=>location.reload(),400)};
     b.querySelector('#uLater').onclick=()=>{verSkip.add('w'+info.v);closeSheet();toast('سيُطبَّق التحديث عند فتح ورقة مرة أخرى')};
   })}
+function showCrash(){let t='';try{const B=window.AndroidBridge;t=B&&B.lastCrash?String(B.lastCrash()||''):''}catch(e){}
+  if(!t)return false;const esc=x=>x.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  openSheet('أُغلق التطبيق في المرة السابقة','صوّر هذه الشاشة وأرسلها لإصلاح السبب',`<pre dir="ltr" style="white-space:pre-wrap;word-break:break-all;font-size:11px;line-height:1.5;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:10px;max-height:50vh;overflow:auto;margin:0">${esc(t)}</pre><div class="actions"><button class="btn primary wide" id="crOk">حسناً</button></div>`,b=>{b.querySelector('#crOk').onclick=closeSheet});return true}
 function appUpdateSheet(a,cur){
   openSheet('يتوفر إصدار جديد من تطبيق ورقة',`الإصدار ${ltr(a.name||a.code)}، ونسختك الحالية ${ltr(cur)}`,
     `${verNotes(a.notes)}<p style="margin:12px 2px 0;color:var(--ink-2,inherit);font-size:14px;line-height:1.7">${window.AndroidBridge&&typeof window.AndroidBridge.installUpdate==='function'?'يُنزَّل التحديث داخل التطبيق ثم تظهر شاشة التثبيت. لن تفقد شيئاً من عملك.':'نسختك الحالية لا تدعم التحديث من داخلها، لذلك سيُفتح المتصفح لتنزيل الملف هذه المرة فقط. افتح الملف بعد تنزيله واضغط «تثبيت». بعد هذا التحديث ستتم التحديثات القادمة من داخل التطبيق.'}</p><div class="actions"><button class="btn primary" id="aGet">تنزيل التحديث</button><button class="btn ghost" id="aLater">لاحقاً</button></div>`,b=>{
@@ -1657,7 +1660,7 @@ async function announceUpdated(){try{if(APP_VERSION.startsWith('__'))return;cons
 setInterval(checkUpdate,180000);window.addEventListener('focus',checkUpdate);window.addEventListener('online',checkUpdate);window.addEventListener('pageshow',checkUpdate);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 async function boot(){
-  initChrome();announceUpdated();setTimeout(checkUpdate,1500);
+  initChrome();if(!showCrash())announceUpdated();setTimeout(checkUpdate,1500);
   // العمل بلا إنترنت عند الاستضافة على موقع (لا داخل Claude ولا من ملف محلي)
   try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!inClaude()&&!/claude|anthropic|androidplatform/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
   Proc.init().then(ok=>{window.__workerOk=ok});

@@ -56,7 +56,9 @@ async function loadEngine(onp){
     wasm=get('wasm/vision_wasm_internal.wasm');await pause();face=get('models/face');selfie=get('models/selfie');hair=get('models/hair');
     loader=EMB.url('wasm/vision_wasm_internal.js','text/javascript');
   }else{
-    modP=loadModnet(read).catch(e=>{console.warn('MODNet',e);return null});
+    // إن توفّر محرك أندرويد لا يُحمَّل MODNet في الذاكرة (يوفّر ذاكرة كبيرة على الهاتف)
+    const nat=nativeSegState()==='ready'&&!nativeSegDisabled();
+    modP=nat?Promise.resolve(null):loadModnet(read).catch(e=>{console.warn('MODNet',e);return null});if(nat)tick(SIZES.ort+SIZES.modnet);
     let fb,sb,hb;[V,wasm,fb,sb,hb]=await Promise.all([import('./vision_bundle.mjs'),read('wasm/vision_wasm_internal.wasm'),read('models/face.b64.txt'),read('models/selfie.b64.txt'),read('models/hair.b64.txt')]);
     face=b64(fb);selfie=b64(sb);hair=b64(hb);loader=new URL('wasm/vision_wasm_internal.js',BASE).href;
   }
@@ -158,15 +160,20 @@ const pause=()=>new Promise(r=>setTimeout(r,16));
 /* فصل الخلفية بمحرك أندرويد (Google ML Kit) عبر AndroidBridge في تطبيق ورقة.
    يُعيد قناعاً بدقة lw×lh، أو null إن لم يتوفر (المتصفح، أو نسخة تطبيق قديمة، أو لم يُنزَّل النموذج بعد). */
 export function nativeSegState(){try{const B=globalThis.AndroidBridge;return B&&typeof B.segState==='function'?String(B.segState()):'none'}catch(e){return 'none'}}
+// إن أُغلق التطبيق أثناء محاولة سابقة يُوقف محرك أندرويد لهذه النسخة من التطبيق، ويُستعمل MODNet
+const SEG_PENDING='waraqa-seg-pending',SEG_OFF='waraqa-seg-off';
+function appVer(){try{return String(globalThis.AndroidBridge.appVersion())}catch(e){return ''}}
+export function nativeSegDisabled(){try{const v=appVer();if(localStorage.getItem(SEG_PENDING)){localStorage.removeItem(SEG_PENDING);localStorage.setItem(SEG_OFF,v)}return localStorage.getItem(SEG_OFF)===v}catch(e){return false}}
 function nativeAlpha(A,lw,lh){
   const B=globalThis.AndroidBridge,st=nativeSegState();
   if(!B||typeof B.segment!=='function'||(st!=='ready'&&st!=='downloading'))return Promise.resolve(null);
+  if(nativeSegDisabled()){A.segOff=true;return Promise.resolve(null)}
   const cb=globalThis.__segCb||(globalThis.__segCb={});
   if(!globalThis.__segDone)globalThis.__segDone=(id,ok,data,w,h)=>{const f=cb[id];if(f){delete cb[id];f(ok,data,w,h)}};
   return new Promise(res=>{
     const id='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-    const to=setTimeout(()=>{delete cb[id];res(null)},45000);
-    cb[id]=(ok,data,w,h)=>{clearTimeout(to);
+    const to=setTimeout(()=>{delete cb[id];try{localStorage.removeItem(SEG_PENDING)}catch(e){}res(null)},45000);
+    cb[id]=(ok,data,w,h)=>{clearTimeout(to);try{localStorage.removeItem(SEG_PENDING)}catch(e){}
       if(!ok){console.warn('native seg:',data);return res(null)}
       const k=data.indexOf('|');A.segMode=data.slice(0,k);const img=new Image();
       img.onload=()=>{try{const c=document.createElement('canvas');c.width=lw;c.height=lh;const g=c.getContext('2d',{willReadFrequently:true});
@@ -174,8 +181,9 @@ function nativeAlpha(A,lw,lh){
         const out=new Float32Array(lw*lh);let on=0;for(let i=0;i<out.length;i++){out[i]=d[i*4]/255;if(out[i]>.5)on++}
         res(on>out.length*.01?out:null)}catch(e){res(null)}};
       img.onerror=()=>res(null);img.src='data:image/png;base64,'+data.slice(k+1)};
-    const f=A.face,fx=f?(f.x0+f.x1)/2:A.W/2,fy=f?(f.y0+f.y1)/2:A.H/2;
-    try{B.segment(id,A.full.toDataURL('image/jpeg',.93).split(',')[1],fx,fy)}catch(e){clearTimeout(to);delete cb[id];res(null)}})}
+    // صورة أصغر (1280) تكفي المحرك وتقلّل الذاكرة؛ القناع يُعاد إلى دقة الصورة بالمرشّح الموجَّه لاحقاً
+    const sm=canvasOf(A.full,1280),k=sm.width/A.W,f=A.face,fx=(f?(f.x0+f.x1)/2:A.W/2)*k,fy=(f?(f.y0+f.y1)/2:A.H/2)*k;
+    try{localStorage.setItem(SEG_PENDING,'1');B.segment(id,sm.toDataURL('image/jpeg',.92).split(',')[1],fx,fy)}catch(e){clearTimeout(to);delete cb[id];try{localStorage.removeItem(SEG_PENDING)}catch(e2){}res(null)}})}
 
 /* MODNet على الصورة كاملة ثم على مربع حول الرأس والكتفين (دقة أعلى للشعر)، ويُدمج المربع بانتقال ناعم.
    نموذج الشخص (selfie) حارس فقط: يملأ داخل الجسم إن فاته شيء، ويحذف ما هو بعيد عن الشخص. */
@@ -780,7 +788,7 @@ export async function openStudio(opts){
        <div class="st-row sws">${BGS.map(([c,n])=>`<button class="st-sw${!st.keepBg&&st.bg.toUpperCase()===c?' on':''}" style="background:${c}" data-bg="${c}" aria-label="${n}" title="${n}">${allowed.includes(c)?'<span style="position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);width:6px;height:6px;border-radius:50%;background:#7fbf8a"></span>':''}</button>`).join('')}
         <span class="st-sw${!st.keepBg&&!BGS.some(b=>b[0]===st.bg.toUpperCase())?' on':''}" style="background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)" title="لون آخر"><input type="color" value="${st.bg}" aria-label="لون آخر"></span>
         <button class="st-sw orig${st.keepBg?' on':''}" data-keep="1" aria-label="الخلفية الأصلية" title="الخلفية الأصلية"></button></div>
-       ${A&&!A.hasMatte?'<p class="st-note">إزالة الخلفية غير متاحة لهذه الصورة، تُستخدم الخلفية الأصلية.</p>':''}${A&&A.hasMatte?`<p class="st-note">محرك الفصل: ${A.segEngine==='android'?'محرك أندرويد (Google ML Kit)':A.segEngine==='modnet'?'MODNet داخل الصفحة':'الطريقة البديلة'}${A.segEngine!=='android'&&nativeSegState()==='downloading'?'. محرك أندرويد يُنزَّل الآن، أعد فتح الصورة بعد قليل':''}${A.segEngine!=='android'&&nativeSegState()==='unavailable'?'. محرك أندرويد غير متاح على هذا الهاتف (يحتاج خدمات Google Play)':''}.</p>`:''}
+       ${A&&!A.hasMatte?'<p class="st-note">إزالة الخلفية غير متاحة لهذه الصورة، تُستخدم الخلفية الأصلية.</p>':''}${A&&A.hasMatte?`<p class="st-note">محرك الفصل: ${A.segEngine==='android'?'محرك أندرويد (Google ML Kit)':A.segEngine==='modnet'?'MODNet داخل الصفحة':'الطريقة البديلة'}${A.segEngine!=='android'&&nativeSegState()==='downloading'?'. محرك أندرويد يُنزَّل الآن، أعد فتح الصورة بعد قليل':''}${A.segEngine!=='android'&&A.segOff?'. أُوقف محرك أندرويد مؤقتاً لأنه أغلق التطبيق في محاولة سابقة':''}${A.segEngine!=='android'&&nativeSegState()==='unavailable'?'. محرك أندرويد غير متاح على هذا الهاتف (يحتاج خدمات Google Play)':''}.</p>`:''}
        <p class="st-note">النقطة الخضراء تحت اللون تعني أنه مقبول لـ «${nm(spec.name)}». ${spec.note?esc(spec.note):''}</p>`;
       P.querySelectorAll('[data-bg]').forEach(b=>b.onclick=()=>{const was=st.keepBg;st.bg=b.dataset.bg;st.keepBg=false;if(was)rebuild();draw();panel()});
       P.querySelector('input[type=color]').oninput=e=>{const was=st.keepBg;st.bg=e.target.value.toUpperCase();st.keepBg=false;if(was)rebuild();draw()};
