@@ -195,6 +195,7 @@ main.desk{flex:1;overflow:auto;overscroll-behavior:contain;padding:20px 16px 170
 .pad-area canvas{position:absolute;inset:0;touch-action:none}.pad-line{position:absolute;left:8%;right:8%;bottom:28%;border-bottom:1px solid #C9CCD0;pointer-events:none}
 .pad-bar{display:flex;gap:8px;justify-content:center;padding:0 14px 16px;flex-wrap:wrap}.pad-bar button{display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 13px;border:1px solid var(--line-2);border-radius:6px;background:var(--surface);color:var(--ink-2)}
 .pad-bar button.on{border-color:var(--ink);color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}.pad-bar span{width:16px;height:16px;border-radius:50%}
+.cvph{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.cvph button{aspect-ratio:4/5;border:1px solid var(--line);border-radius:5px;overflow:hidden;padding:0}.cvph img{width:100%;height:100%;object-fit:cover}
 .field{display:block;margin-bottom:12px}
 .field span{display:block;font-size:12.5px;color:var(--ink-2);margin-bottom:6px;font-weight:500}
 .field input{width:100%;height:44px;border-radius:5px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink);padding:0 12px;font:inherit;font-variant-numeric:tabular-nums}
@@ -755,9 +756,10 @@ function addSheet(){
      <button class="row" id="aAll"><span class="ic">${ic('tpl')}</span><span class="tx"><b>كل القوالب</b><span>الجنسية، الأحوال المدنية، التموينية، إجازة السياقة، وقوالبك</span></span><span class="end">${ic('chev')}</span></button></div>
     <div class="group-t">أخرى</div><div class="list">
      <button class="row" id="aPhoto"><span class="ic">${ic('user')}</span><span class="tx"><b>صورة شخصية</b><span>إزالة الخلفية وقص تلقائي حسب الجهة: جواز، تأشيرة، 4×6، بدلة رسمية</span></span></button>
+     <button class="row" id="aCv"><span class="ic">${ic('user')}</span><span class="tx"><b>السيرة الذاتية العالمية</b><span>قوالب بمعايير ATS وأوروبا والخليج، مع فحص يرفع فرصتك، وملف PDF نصي حقيقي</span></span></button>
      <button class="row" id="aMark"><span class="ic">${ic('pen')}</span><span class="tx"><b>التوقيع والختم</b><span>صوّر توقيعك أو ختمك أو ارسمه، ثم ضعه فوق أي مستند بحجمه الحقيقي</span></span></button>
      <button class="row" id="aFree"><span class="ic">${ic('image')}</span><span class="tx"><b>ورقة أو صورة بحجم حر</b><span>تحدّد مقاسها بنفسك بعد الإضافة</span></span></button></div>`,b=>{
-    bindTplRows(b);$('#aAll').onclick=()=>tplSheet();$('#aPhoto').onclick=photoSheet;$('#aFree').onclick=()=>openPicker({});$('#aMark').onclick=marksSheet;
+    bindTplRows(b);$('#aAll').onclick=()=>tplSheet();$('#aPhoto').onclick=photoSheet;$('#aFree').onclick=()=>openPicker({});$('#aMark').onclick=marksSheet;$('#aCv').onclick=()=>{closeSheet();openCvBuilder()};
   });
 }
 function paperSheet(){
@@ -1141,6 +1143,24 @@ function drawPad(){
       const src=o.toDataURL('image/png');const ink=color==='#1C3FA8'?'blue':'black';
       const m={id:uid(),kind:'sig',name:'توقيعي',src,orig:src,ink,w:o.width,h:o.height,mm:MARK_MM.sig,t:Date.now()};close();await keepMark(m);insertMark(m)}});
   window.addEventListener('resize',size);requestAnimationFrame(size);
+}
+
+/* ---------- السيرة الذاتية (وحدة منفصلة تُحمَّل عند الطلب) ---------- */
+let cvMem=null;
+async function openCvBuilder(){
+  let mod;try{mod=await import('./cv/cv.js?v='+encodeURIComponent(APP_VERSION))}catch(e){toast('تعذّر فتح السيرة الذاتية، تحقق من الاتصال');return}
+  mod.openCV({
+    load:async()=>ui.priv?cvMem:await DB.get('cv'),
+    save:async v=>{if(ui.priv){cvMem=v;return}await DB.set('cv',JSON.parse(JSON.stringify(v)))},
+    icon:n=>ic(n),toast,saveFile:async(name,blob)=>{const r=await saveFile(name,blob);if(r==='saved')toast('حُفظت السيرة الذاتية PDF')},
+    printPdf:async(blob,name,w,h)=>{if(window.AndroidBridge&&window.AndroidBridge.printPdf){window.AndroidBridge.printPdf(name,await blobB64(blob),w,h);return}
+      const u=URL.createObjectURL(blob);const win=window.open(u,'_blank');if(!win){await saveFile(name,blob);toast('احفظ الملف ثم اطبعه')}},
+    pickPhoto:cb=>{const studio=[...images.values()].filter(m=>m.studio).map(m=>m.src);
+      const fromFile=()=>{closeSheet();pickFile(false,f=>{const r=new FileReader();r.onload=()=>cb(String(r.result));r.readAsDataURL(f)})};
+      if(!studio.length)return fromFile();
+      openSheet('اختر الصورة','صورك الشخصية المجهّزة في ورقة',`<div class="cvph">${studio.map((s,i)=>`<button data-i="${i}"><img src="${s}" alt=""></button>`).join('')}</div><button class="btn ghost wide" id="cvGal" style="margin-top:12px">${ic('image')}من المعرض</button>`,b=>{
+        b.querySelectorAll('[data-i]').forEach(x=>x.onclick=()=>{closeSheet();cb(studio[+x.dataset.i])});$('#cvGal').onclick=fromFile})}
+  });
 }
 async function editImage(eid){
   {const e0=getEl(eid);if(e0&&e0.kind==='mark')return markEditSheet(eid)}
@@ -1743,7 +1763,7 @@ function calibSheet(){
 /* ---------- Boot ---------- */
 /* ---------- التحديث التلقائي ----------
    عند فتح التطبيق أو الرجوع إليه نتحقق من رقم الإصدار المنشور؛ إن تغيّر نعيد التحميل (العمل محفوظ تلقائياً). */
-const APP_VERSION='2026.12.08-2230';
+const APP_VERSION='2026.12.09-0100';
 let lastVerCheck=0;
 function aboutHtml(){
   const ver=APP_VERSION.startsWith('__')?'':APP_VERSION;let src='',app='',why='',bundled=false;
@@ -1821,7 +1841,7 @@ async function boot(){
   if(ui.priv)showSaveState();else if(!ok)showSaveState();else if(state.els.length)setStatus('ok','محفوظ على هذا الجهاز');
 }
 // زر الرجوع في تطبيق أندرويد: يغلق أعلى نافذة مفتوحة أولاً
-window.__androidBack=()=>{const st=document.querySelector('.st');if(st){const o=st.querySelector('.st-out.show');if(o){o.classList.remove('show');return true}st.querySelector('[data-a="close"]').click();return true}
+window.__androidBack=()=>{if($('#sheet').classList.contains('show')&&document.querySelector('.cv')){closeSheet();return true}{const pd=document.querySelector('.pad');if(pd){pd.querySelector('[data-x="close"]').click();return true}}{const cv=document.querySelector('.cv');if(cv){cv.querySelector('[data-x="close"]').click();return true}}const st=document.querySelector('.st');if(st){const o=st.querySelector('.st-out.show');if(o){o.classList.remove('show');return true}st.querySelector('[data-a="close"]').click();return true}
   if($('#editor').classList.contains('show')){$('#edBack').click();return true}
   if($('#sheet').classList.contains('show')){closeSheet();return true}
   if(sel){select(null);return true}return false};
