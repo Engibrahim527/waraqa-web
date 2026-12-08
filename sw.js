@@ -9,7 +9,7 @@ const HEAVY = [
   './studio/wasm/vision_wasm_internal.js',
   './studio/wasm/vision_wasm_internal.wasm',
   './studio/models/face.b64.txt',
-  './studio/models/modnet.onnx',
+  './studio/models/human.onnx',
   './studio/ort/ort.wasm.min.mjs',
   './studio/ort/ort-wasm-simd-threaded.mjs',
   './studio/ort/ort-wasm-simd-threaded.wasm',
@@ -30,6 +30,8 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
     for (const k of await caches.keys()) if (k !== APP && k !== ENGINE) await caches.delete(k);
+    // حذف ملفات محرك لم تعد مستخدمة (مثل MODNet القديم)
+    try { const eng = await caches.open(ENGINE); for (const r of await eng.keys()) { const p = new URL(r.url).pathname; if (!HEAVY.some(h => p.endsWith(h.slice(1)))) await eng.delete(r); } } catch (_) {}
     await self.clients.claim();
   })());
 });

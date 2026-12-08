@@ -3,7 +3,7 @@
    ويُعاد تشغيله على قصاصة حول الرأس لدقة أعلى)، ثم تنقية شريط ضيق عند الحدّ فقط بالألوان المحلية ومرشّح موجَّه ملوّن،
    وإزالة لون الخلفية القديمة من الأطراف. */
 
-const SIZES={wasm:14936533,face:5011464,selfie:332716,hair:1042160,ort:14848852,modnet:25888640};
+const SIZES={wasm:14936533,face:5011464,selfie:332716,hair:1042160,ort:14848852,modnet:44212602};
 const BASE=(()=>{try{return new URL('./',import.meta.url)}catch(e){return null}})();
 
 /* ---------- المواصفات ---------- */
@@ -75,12 +75,21 @@ async function loadEngine(onp){
    لا مجرد تقسيم شخص/خلفية. يعمل عبر ONNX Runtime (MIT) داخل الجهاز. */
 async function loadModnet(read){
   const ort=await import('./ort/ort.wasm.min.mjs');
-  const [wb,mb]=await Promise.all([read('ort/ort-wasm-simd-threaded.wasm'),read('models/modnet.onnx')]);
+  const [wb,mb]=await Promise.all([read('ort/ort-wasm-simd-threaded.wasm'),read('models/human.onnx')]);
   ort.env.wasm.wasmPaths=new URL('ort/',BASE).href;ort.env.wasm.wasmBinary=wb;ort.env.wasm.numThreads=1;ort.env.wasm.proxy=false;
   const sess=await ort.InferenceSession.create(mb,{executionProviders:['wasm'],graphOptimizationLevel:'all'});
-  return {ort,sess};
+  return {ort,sess,kind:'u2'};
 }
 async function modnetRun(M,src,sx,sy,sw,sh){
+  if(M.kind==='u2'){
+    // U²-Net (تقسيم الإنسان، Apache 2.0): مدخل ثابت 320×320، والناتج احتمال لكل بكسل
+    const S=320,c=document.createElement('canvas');c.width=S;c.height=S;const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';
+    g.drawImage(src,sx,sy,sw,sh,0,0,S,S);const d=g.getImageData(0,0,S,S).data,n=S*S,x=new Float32Array(3*n);
+    for(let i=0,j=0;i<n;i++,j+=4){x[i]=(d[j]/255-.485)/.229;x[n+i]=(d[j+1]/255-.456)/.224;x[2*n+i]=(d[j+2]/255-.406)/.225}
+    const r=await M.sess.run({[M.sess.inputNames[0]]:new M.ort.Tensor('float32',x,[1,3,S,S])});const o=Float32Array.from(r[M.sess.outputNames[0]].data);
+    let mn=1e9,mx=-1e9;for(const v of o){if(v<mn)mn=v;if(v>mx)mx=v}
+    if(mx>.3){const k=1/(mx-mn+1e-8);for(let i=0;i<n;i++){const v=clamp(((o[i]-mn)*k-.3)/.4,0,1);o[i]=v*v*(3-2*v)}}
+    return {data:o,w:S,h:S}}
   const ref=512;let rw,rh;if(sw>=sh){rh=ref;rw=sw/sh*ref}else{rw=ref;rh=sh/sw*ref}
   rw=clamp(Math.round(rw/32)*32,32,1024);rh=clamp(Math.round(rh/32)*32,32,1024);
   const c=document.createElement('canvas');c.width=rw;c.height=rh;const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';
@@ -175,7 +184,7 @@ export function nativeSegReason(){const d=nativeSegDetail(),s=d.state;
   if(s==='downloading')return 'نموذجه لم يكتمل تنزيله من Google بعد'+(d.progress>=0?` (${d.progress}%)`:'')+(d.phase==='paused'?'، التنزيل متوقف مؤقتاً (تحقق من الإنترنت)':d.phase==='pending'?'، بانتظار خدمات Google Play':'');
   if(s==='unavailable')return d.error||'غير متاح على هذا الهاتف (يحتاج خدمات Google Play)';
   if(s==='checking')return 'لم ينتهِ التحقق منه بعد';return ''}
-export function nativeSegState(){try{const B=globalThis.AndroidBridge;return B&&typeof B.segState==='function'?String(B.segState()):'none'}catch(e){return 'none'}}
+export function nativeSegState(){try{if(localStorage.getItem('waraqa-native-seg')!=='1')return 'none'}catch(e){return 'none'}try{const B=globalThis.AndroidBridge;return B&&typeof B.segState==='function'?String(B.segState()):'none'}catch(e){return 'none'}}
 // إن أُغلق التطبيق أثناء محاولة سابقة يُوقف محرك أندرويد لهذه النسخة من التطبيق، ويُستعمل MODNet
 const SEG_PENDING='waraqa-seg-pending',SEG_OFF='waraqa-seg-off';
 function appVer(){try{return String(globalThis.AndroidBridge.appVersion())}catch(e){return ''}}
@@ -805,7 +814,7 @@ export async function openStudio(opts){
        <div class="st-row sws">${BGS.map(([c,n])=>`<button class="st-sw${!st.keepBg&&st.bg.toUpperCase()===c?' on':''}" style="background:${c}" data-bg="${c}" aria-label="${n}" title="${n}">${allowed.includes(c)?'<span style="position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);width:6px;height:6px;border-radius:50%;background:#7fbf8a"></span>':''}</button>`).join('')}
         <span class="st-sw${!st.keepBg&&!BGS.some(b=>b[0]===st.bg.toUpperCase())?' on':''}" style="background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)" title="لون آخر"><input type="color" value="${st.bg}" aria-label="لون آخر"></span>
         <button class="st-sw orig${st.keepBg?' on':''}" data-keep="1" aria-label="الخلفية الأصلية" title="الخلفية الأصلية"></button></div>
-       ${A&&!A.hasMatte?'<p class="st-note">إزالة الخلفية غير متاحة لهذه الصورة، تُستخدم الخلفية الأصلية.</p>':''}${A&&A.hasMatte?`<p class="st-note">محرك الفصل: ${A.segEngine==='android'?'محرك أندرويد (Google ML Kit)':A.segEngine==='modnet'?'MODNet داخل الصفحة':'الطريقة البديلة'}${A.segEngine!=='android'&&nativeSegState()!=='none'?'. محرك أندرويد لم يُستخدم: '+esc(A.segErr||nativeSegReason()||'سبب غير معروف'):''}.${A.segEngine!=='android'&&nativeSegState()!=='none'&&nativeSegState()!=='ready'||A.segEngine!=='android'&&nativeSegDisabledPeek()?' <button class="st-link" data-segretry>أعد المحاولة بمحرك أندرويد</button>':''}</p>`:''}
+       ${A&&!A.hasMatte?'<p class="st-note">إزالة الخلفية غير متاحة لهذه الصورة، تُستخدم الخلفية الأصلية.</p>':''}${A&&A.hasMatte?`<p class="st-note">محرك الفصل: ${A.segEngine==='android'?'محرك أندرويد (Google ML Kit)':A.segEngine==='modnet'?'U²-Net داخل الجهاز':'الطريقة البديلة'}${A.segEngine!=='android'&&nativeSegState()!=='none'?'. محرك أندرويد لم يُستخدم: '+esc(A.segErr||nativeSegReason()||'سبب غير معروف'):''}.${A.segEngine!=='android'&&nativeSegState()!=='none'&&nativeSegState()!=='ready'||A.segEngine!=='android'&&nativeSegDisabledPeek()?' <button class="st-link" data-segretry>أعد المحاولة بمحرك أندرويد</button>':''}</p>`:''}
        <p class="st-note">النقطة الخضراء تحت اللون تعني أنه مقبول لـ «${nm(spec.name)}». ${spec.note?esc(spec.note):''}</p>`;
       P.querySelectorAll('[data-segretry]').forEach(b=>b.onclick=()=>{nativeSegReset();b.textContent='جارٍ… أعد فتح الصورة بعد قليل';b.disabled=true});
       P.querySelectorAll('[data-bg]').forEach(b=>b.onclick=()=>{const was=st.keepBg;st.bg=b.dataset.bg;st.keepBg=false;if(was)rebuild();draw();panel()});
@@ -957,7 +966,7 @@ export async function openStudio(opts){
         await new Promise(r=>setTimeout(r,500))}
       if(closed)return}
     const nat=nativeSegState()==='ready'&&!nativeSegDisabledPeek();
-    setLoad(true,first?(nat?'تجهيز محرك الوجه':'تجهيز الذكاء الاصطناعي'):'جارٍ التحليل…',first?(nat?'محرك قراءة الوجه (نحو 21 م.ب، يُحفظ في الهاتف بعد أول مرة). فصل الخلفية بمحرك أندرويد، ولا تُرسل الصورة إلى أي خادم.':'يُحمَّل مرة واحدة (نحو 62 م.ب) ويعمل داخل جهازك، لا تُرسل الصورة إلى أي خادم.'+(nativeSegState()!=='none'?' محرك أندرويد لم يُستخدم: '+nativeSegReason()+'.':'')):'',first?0:null);
+    setLoad(true,first?(nat?'تجهيز محرك الوجه':'تجهيز الذكاء الاصطناعي'):'جارٍ التحليل…',first?(nat?'محرك قراءة الوجه (نحو 21 م.ب، يُحفظ في الهاتف بعد أول مرة). فصل الخلفية بمحرك أندرويد، ولا تُرسل الصورة إلى أي خادم.':'يُحمَّل مرة واحدة (نحو 78 م.ب) ويعمل داخل جهازك، لا تُرسل الصورة إلى أي خادم.'+(nativeSegState()!=='none'?' محرك أندرويد لم يُستخدم: '+nativeSegReason()+'.':'')):'',first?0:null);
     try{E=await getEngine(p=>setLoad(true,null,null,p))}catch(err){engineErr=err;E=null;console.warn(err)}
     if(closed)return;
     setLoad(true,'جارٍ التحليل…','',null);

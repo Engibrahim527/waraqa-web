@@ -1,9 +1,9 @@
 Third-party components used by the Waraqa photo studio
 ======================================================
 
-1) MODNet portrait matting model (studio/models/modnet.onnx)
-   Source: https://github.com/ZHKKKe/MODNet
-   Copyright (c) Zhanghan Ke and contributors.
+1) U^2-Net human segmentation model (studio/models/human.onnx, weights quantized to 8-bit)
+   Source: https://github.com/xuebinqin/U-2-Net (ONNX export distributed by https://github.com/danielgatis/rembg)
+   Copyright (c) Xuebin Qin and contributors.
    Licensed under the Apache License, Version 2.0 (see LICENSE-mediapipe.txt for the full text of the licence).
 
 2) ONNX Runtime Web (studio/ort/*)
