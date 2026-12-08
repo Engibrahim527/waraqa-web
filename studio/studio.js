@@ -149,7 +149,7 @@ async function analyze(img,E,onStep){
       try{const nv=await nativeAlpha(A,lw,lh);if(nv){A.alphaLow=nv;A.segEngine='android'}}catch(err){console.warn('native seg',err)}
       if(!A.alphaLow&&!E.modnet&&!globalThis.__WARAQA_EMBED&&A.segTried){
         // محرك أندرويد تعذّر في هذه الصورة: نحمّل MODNet الآن احتياطاً (مرة واحدة)
-        onStep&&onStep('تعذّر محرك أندرويد، جارٍ تحميل المحرك البديل…');
+        onStep&&onStep('تعذّر محرك أندرويد، جارٍ تحميل المحرك البديل…\nالسبب: '+(A.segErr||nativeSegReason()||'غير معروف'));
         try{E.modnet=await loadModnet(async path=>{const r=await fetch(new URL(path,BASE));if(!r.ok)throw new Error(path+' '+r.status);return new Uint8Array(await r.arrayBuffer())})}catch(err){console.warn('MODNet',err)}}
       if(!A.alphaLow&&E.modnet){try{A.alphaLow=await modnetAlpha(A,E.modnet,p.data,lw,lh);if(A.alphaLow)A.segEngine='modnet'}catch(err){console.warn('MODNet',err);A.alphaLow=null}}
       M=p.data;if(!A.alphaLow&&A.hairLow){if(A.face){try{await pause();headPass(A,E,M,lw,lh)}catch(err){console.warn(err)}}
@@ -590,7 +590,7 @@ const CSS=`
 .st-pill i{width:8px;height:8px;border-radius:50%;background:#7fbf8a}.st-pill.warn i{background:#E8B04A}.st-pill.err i{background:#E8705A}
 .st-dims{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font-size:12px;color:#8E9599;direction:rtl;white-space:nowrap}
 .st-load{position:absolute;inset:0;display:none;place-items:center;background:rgba(18,20,21,.78);text-align:center;padding:24px}
-.st-load.show{display:grid}.st-load b{display:block;font-size:15px;margin-bottom:10px}.st-load small{display:block;color:#8E9599;font-size:12.5px;margin-top:10px;line-height:1.7}
+.st-load.show{display:grid}.st-load b{display:block;font-size:15px;margin-bottom:10px;white-space:pre-line;word-break:break-word}.st-load small{display:block;color:#8E9599;font-size:12.5px;margin-top:10px;line-height:1.7}
 .st-bar{width:min(280px,70vw);height:6px;border-radius:6px;background:#2C323A;overflow:hidden;margin:0 auto}.st-bar i{display:block;height:100%;width:0;background:#93ACEB;transition:width .2s}
 .st-tabs{display:flex;gap:2px;padding:6px 8px 0;background:#1A1E24;border-top:1px solid #2C323A;overflow-x:auto;scrollbar-width:none}
 .st-tabs button{flex:1;min-width:64px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px 7px;border-radius:0;font-size:12px;color:#8E9599}
