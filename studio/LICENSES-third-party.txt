@@ -29,3 +29,13 @@ Third-party components used by the Waraqa photo studio
    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
    SOFTWARE.
+
+----------------------------------------------------------------------
+Outfit templates (studio/outfits/suit-*.webp)
+----------------------------------------------------------------------
+Derived from official portraits of members of the US Congress, published by
+the US Government Publishing Office and distributed by
+https://github.com/unitedstates/images (congress/original). Works of the US
+federal government are in the public domain. The faces were removed, and the
+congressional lapel pins were retouched out; only the clothing remains. The
+source file of each template is listed in studio/outfits/index.json.

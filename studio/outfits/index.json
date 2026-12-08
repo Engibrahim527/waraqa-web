@@ -1,0 +1,98 @@
+[
+ {
+  "id": "b_suit1",
+  "name": "بدلة كحلية داكنة، ربطة رمادية",
+  "file": "suit-1.webp",
+  "w": 1200,
+  "h": 780,
+  "N": [
+   601.87,
+   174.21
+  ],
+  "fw": 433.338,
+  "eyeChin": 413.32,
+  "th": -0.02243422768633369,
+  "dy0": -0.4,
+  "source": "unitedstates/images congress/original/H001090.jpg (public domain, US GPO)"
+ },
+ {
+  "id": "b_suit2",
+  "name": "بدلة سوداء، ربطة منقوشة",
+  "file": "suit-2.webp",
+  "w": 1200,
+  "h": 779,
+  "N": [
+   629.44,
+   181.1
+  ],
+  "fw": 414.47,
+  "eyeChin": 359.625,
+  "th": -0.08344167680561144,
+  "dy0": -0.4,
+  "source": "unitedstates/images congress/original/H000601.jpg (public domain, US GPO)"
+ },
+ {
+  "id": "b_suit3",
+  "name": "بدلة فحمية، ربطة مخططة",
+  "file": "suit-3.webp",
+  "w": 1200,
+  "h": 687,
+  "N": [
+   630.83,
+   163.87
+  ],
+  "fw": 459.916,
+  "eyeChin": 378.832,
+  "th": 0.02695823204775854,
+  "dy0": -0.4,
+  "source": "unitedstates/images congress/original/P000145.jpg (public domain, US GPO)"
+ },
+ {
+  "id": "b_suit4",
+  "name": "بدلة داكنة، ربطة زرقاء منقطة",
+  "file": "suit-4.webp",
+  "w": 1200,
+  "h": 690,
+  "N": [
+   598.91,
+   130.91
+  ],
+  "fw": 360.697,
+  "eyeChin": 319.992,
+  "th": 0.005499281168605051,
+  "dy0": -0.4,
+  "source": "unitedstates/images congress/original/J000020.jpg (public domain, US GPO)"
+ },
+ {
+  "id": "b_suit5",
+  "name": "بدلة رمادية مزرقة، ربطة زرقاء",
+  "file": "suit-5.webp",
+  "w": 1200,
+  "h": 680,
+  "N": [
+   534.47,
+   121.77
+  ],
+  "fw": 364.749,
+  "eyeChin": 293.847,
+  "th": 0.02971082703776195,
+  "dy0": -0.4,
+  "source": "unitedstates/images congress/original/M001210.jpg (public domain, US GPO)"
+ },
+ {
+  "id": "b_suit6",
+  "name": "بدلة كحلية، ربطة سماوية",
+  "file": "suit-6.webp",
+  "w": 1200,
+  "h": 912,
+  "N": [
+   445.64,
+   157.09
+  ],
+  "fw": 420.269,
+  "eyeChin": 356.504,
+  "th": -0.03784983589428115,
+  "dy0": -0.65,
+  "source": "unitedstates/images congress/original/C001122.jpg (public domain, US GPO)"
+ }
+]

@@ -520,7 +520,7 @@ function makeOutfit(A){
   return {src:c.toDataURL('image/png'),w:c.width,h:c.height,N,fw:fw*sc,eyeChin:eyeChin*sc,th:G.th}
 }
 function outfitPlace(A,st){const o=outfits.get(st.suit.id);if(!o||!A.geo)return null;const G=A.geo;
-  const N=[G.C[0]+G.v[0]*G.eyeChin*(.5+st.suit.dy*.35)+G.u[0]*st.suit.dx*G.fw*.3,G.C[1]+G.v[1]*G.eyeChin*(.5+st.suit.dy*.35)+G.u[1]*st.suit.dx*G.fw*.3];
+  const N=[G.C[0]+G.v[0]*G.eyeChin*(.5+(st.suit.dy+(o.rec.dy0||0))*.35)+G.u[0]*st.suit.dx*G.fw*.3,G.C[1]+G.v[1]*G.eyeChin*(.5+(st.suit.dy+(o.rec.dy0||0))*.35)+G.u[1]*st.suit.dx*G.fw*.3];
   const band=G.eyeChin*.25;return {o,N,k:G.fw/o.rec.fw*st.suit.scale,rot:G.th-(o.rec.th||0),v:G.v,f:G.eyeChin*.06,cut:[N[0]+G.v[0]*band,N[1]+G.v[1]*band]}}
 
 /* ---------- الواجهة ---------- */
@@ -621,6 +621,25 @@ export async function openStudio(opts){
     ml=ml||document.createElement('canvas');ml.width=layer.width;ml.height=layer.height;const g=ml.getContext('2d');g.clearRect(0,0,ml.width,ml.height);g.drawImage(layer,0,0);
     const c=op.cut,a=[c[0]-op.v[0]*op.f,c[1]-op.v[1]*op.f],b=[c[0]+op.v[0]*op.f,c[1]+op.v[1]*op.f];const gr=g.createLinearGradient(a[0],a[1],b[0],b[1]);gr.addColorStop(0,'rgba(0,0,0,1)');gr.addColorStop(1,'rgba(0,0,0,0)');
     g.globalCompositeOperation='destination-in';g.fillStyle=gr;g.fillRect(0,0,ml.width,ml.height);g.globalCompositeOperation='source-over';
+    // تحت الأنف لا يبقى إلا الوجه والرقبة: قميص الشخص وياقته وكتفاه لا تظهر من حول البدلة
+    if(A.geo&&A.neck&&A.face&&A.face.pts){const G=A.geo,u=G.u,v=G.v,Pt=A.face.pts,hw=Math.min(A.neck.nW,G.fw*.66)*.52,BIG=ml.width+ml.height;
+      const P=(x,y)=>[G.C[0]+u[0]*x+v[0]*y,G.C[1]+u[1]*x+v[1]*y],nose=Pt[2]||Pt[1],tN=(nose[0]-G.C[0])*v[0]+(nose[1]-G.C[1])*v[1];
+      const OV=[10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109];
+      const fc=G.fc,ex=1.04,poly=(c,q)=>{c.beginPath();c.moveTo(q[0][0],q[0][1]);for(const r of q.slice(1))c.lineTo(r[0],r[1]);c.closePath();c.fill()};
+      const mk=document.createElement('canvas');mk.width=ml.width;mk.height=ml.height;const m=mk.getContext('2d');m.fillStyle='#000';
+      poly(m,[P(-BIG,tN),P(BIG,tN),P(BIG,BIG),P(-BIG,BIG)]);m.globalCompositeOperation='destination-out';
+      poly(m,OV.map(k=>[fc[0]+(Pt[k][0]-fc[0])*ex,fc[1]+(Pt[k][1]-fc[1])*ex]));
+      poly(m,[P(-hw,tN*.5),P(hw,tN*.5),P(hw*1.12,BIG),P(-hw*1.12,BIG)]);
+      g.save();g.globalCompositeOperation='destination-out';g.drawImage(mk,0,0);g.restore();
+      // داخل عمود الرقبة: تبقى البشرة وحدها (تسقط ياقة القميص القديم)
+      const fd=A.fd.data,W=A.W,cr=(r,g2,b)=>128+.5*r-.4187*g2-.0813*b,cb=(r,g2,b)=>128-.1687*r-.3313*g2+.5*b;let mr=0,mb=0,n=0;
+      for(const k of [50,280,101,330,18,200]){const q=Pt[k];const x=Math.round(q[0]),y=Math.round(q[1]);if(x<0||y<0||x>=W||y>=A.H)continue;const j=(y*W+x)*4;mr+=cr(fd[j],fd[j+1],fd[j+2]);mb+=cb(fd[j],fd[j+1],fd[j+2]);n++}
+      if(n&&ml.width===W){mr/=n;mb/=n;const t1=G.eyeChin*.02,cs=[P(-hw*1.3,t1),P(hw*1.3,t1),P(hw*1.4,G.eyeChin*1.2),P(-hw*1.4,G.eyeChin*1.2)];
+        const x0=Math.max(0,Math.floor(Math.min(...cs.map(q=>q[0])))),x1=Math.min(W,Math.ceil(Math.max(...cs.map(q=>q[0])))),y0=Math.max(0,Math.floor(Math.min(...cs.map(q=>q[1])))),y1=Math.min(ml.height,Math.ceil(Math.max(...cs.map(q=>q[1]))));
+        if(x1>x0&&y1>y0){const id=g.getImageData(x0,y0,x1-x0,y1-y0),d=id.data;
+          for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const t=(x-G.C[0])*v[0]+(y-G.C[1])*v[1];if(t<t1)continue;const k=((y-y0)*(x1-x0)+(x-x0))*4;if(!d[k+3])continue;const j=(y*W+x)*4;
+            const dd=Math.hypot(cr(fd[j],fd[j+1],fd[j+2])-mr,cb(fd[j],fd[j+1],fd[j+2])-mb);const sk=clamp((24-dd)/10,0,1)*clamp((t-t1)/(G.eyeChin*.04),0,1)+(1-clamp((t-t1)/(G.eyeChin*.04),0,1));d[k+3]=d[k+3]*sk}
+          g.putImageData(id,x0,y0)}}}
     // الشعر الطويل تحت خط الياقة يُرسم فوق الملابس كما في الواقع
     hl=null;if(A.hairLow){const H0=A.hairLow;hl=hl||document.createElement('canvas');hl.width=layer.width;hl.height=layer.height;const h=hl.getContext('2d');
       const m=document.createElement('canvas');m.width=H0.w;m.height=H0.h;const mg=m.getContext('2d');const id=mg.createImageData(H0.w,H0.h);for(let i=0;i<H0.data.length;i++){id.data[i*4+3]=clamp((H0.data[i]-.3)/.35,0,1)*255}mg.putImageData(id,0,0);
@@ -776,7 +795,7 @@ export async function openStudio(opts){
         <div class="st-sl"><label for="sl-ss">الحجم</label><input type="range" id="sl-ss" min="70" max="140" value="${Math.round(st.suit.scale*100)}"><output>${Math.round(st.suit.scale*100)}%</output></div>
         <div class="st-sl"><label for="sl-sy">موضع الياقة</label><input type="range" id="sl-sy" min="-100" max="100" value="${Math.round(st.suit.dy*100)}"><output>${Math.round(st.suit.dy*100)}</output></div>
         <div class="st-sl"><label for="sl-sx">يمين/يسار</label><input type="range" id="sl-sx" min="-60" max="60" value="${Math.round(st.suit.dx*100)}"><output>${Math.round(st.suit.dx*100)}</output></div>`:''}
-       <p class="st-note">${list.length?'':'لا توجد قوالب بعد. '}أضف قالباً من صورة حقيقية لشخص يرتدي بدلة أو زياً رسمياً، مصوَّراً من الأمام والكتفان ظاهران. تُقتطع الملابس تلقائياً وتُحفظ على هذا الجهاز لكل الصور القادمة.</p>`;
+       <p class="st-note">${list.some(o=>o.rec.builtin)?'اضغط بدلة لتُركَّب على الصورة، ثم اضبط «موضع الياقة» إن لزم. ويمكنك أيضاً أن ':'لا توجد قوالب بعد. '}أضف قالباً من صورة حقيقية لشخص يرتدي بدلة أو زياً رسمياً، مصوَّراً من الأمام والكتفان ظاهران. تُقتطع الملابس تلقائياً وتُحفظ على هذا الجهاز لكل الصور القادمة.</p>`;
       P.querySelectorAll('canvas').forEach(c=>{const id=c.parentElement.dataset.s;const o=outfits.get(id);if(!o)return;const g=c.getContext('2d');g.fillStyle='#ececec';g.fillRect(0,0,150,120);
         const k=Math.min(140/o.img.width,112/o.img.height);g.drawImage(o.img,(150-o.img.width*k)/2,120-o.img.height*k,o.img.width*k,o.img.height*k)});
       P.querySelectorAll('[data-s]').forEach(b=>b.onclick=async e=>{const d=e.target.closest('[data-del]');
