@@ -163,6 +163,14 @@ const pause=()=>new Promise(r=>setTimeout(r,16));
 export async function nativeSegWait(ms=4000){const t0=Date.now();while(nativeSegState()==='checking'&&Date.now()-t0<ms)await new Promise(r=>setTimeout(r,200));return nativeSegState()}
 export function nativeSegUsable(){const s=nativeSegState();return (s==='ready'||s==='downloading')&&!nativeSegDisabledPeek()}
 function nativeSegDisabledPeek(){try{return !!localStorage.getItem(SEG_PENDING)||localStorage.getItem(SEG_OFF)===appVer()}catch(e){return false}}
+export function nativeSegDetail(){try{const B=globalThis.AndroidBridge;if(B&&typeof B.segDetail==='function')return JSON.parse(B.segDetail())}catch(e){}return {state:nativeSegState(),phase:'',progress:-1,error:''}}
+export function nativeSegReset(){try{localStorage.removeItem(SEG_PENDING);localStorage.removeItem(SEG_OFF)}catch(e){}try{globalThis.AndroidBridge.segRetry()}catch(e){}}
+export function nativeSegReason(){const d=nativeSegDetail(),s=d.state;
+  if(s==='none')return 'هذه الصفحة ليست داخل تطبيق ورقة';
+  if(nativeSegDisabledPeek())return 'أُوقف مؤقتاً لأنه أغلق التطبيق في محاولة سابقة';
+  if(s==='downloading')return 'نموذجه لم يكتمل تنزيله من Google بعد'+(d.progress>=0?` (${d.progress}%)`:'')+(d.phase==='paused'?'، التنزيل متوقف مؤقتاً (تحقق من الإنترنت)':d.phase==='pending'?'، بانتظار خدمات Google Play':'');
+  if(s==='unavailable')return d.error||'غير متاح على هذا الهاتف (يحتاج خدمات Google Play)';
+  if(s==='checking')return 'لم ينتهِ التحقق منه بعد';return ''}
 export function nativeSegState(){try{const B=globalThis.AndroidBridge;return B&&typeof B.segState==='function'?String(B.segState()):'none'}catch(e){return 'none'}}
 // إن أُغلق التطبيق أثناء محاولة سابقة يُوقف محرك أندرويد لهذه النسخة من التطبيق، ويُستعمل MODNet
 const SEG_PENDING='waraqa-seg-pending',SEG_OFF='waraqa-seg-off';
@@ -176,14 +184,14 @@ async function nativeAlpha(A,lw,lh){
   if(!globalThis.__segDone)globalThis.__segDone=(id,ok,data,w,h)=>{const f=cb[id];if(f){delete cb[id];f(ok,data,w,h)}};
   return new Promise(res=>{
     const id='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-    const to=setTimeout(()=>{delete cb[id];try{localStorage.removeItem(SEG_PENDING)}catch(e){}res(null)},45000);
+    const to=setTimeout(()=>{delete cb[id];A.segErr='لم يردّ خلال 45 ثانية';try{localStorage.removeItem(SEG_PENDING)}catch(e){}res(null)},45000);
     cb[id]=(ok,data,w,h)=>{clearTimeout(to);try{localStorage.removeItem(SEG_PENDING)}catch(e){}
-      if(!ok){console.warn('native seg:',data);return res(null)}
+      if(!ok){console.warn('native seg:',data);A.segErr='خطأ: '+String(data).slice(0,120);return res(null)}
       const k=data.indexOf('|');A.segMode=data.slice(0,k);const img=new Image();
       img.onload=()=>{try{const c=document.createElement('canvas');c.width=lw;c.height=lh;const g=c.getContext('2d',{willReadFrequently:true});
         g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(img,0,0,lw,lh);const d=g.getImageData(0,0,lw,lh).data;
         const out=new Float32Array(lw*lh);let on=0;for(let i=0;i<out.length;i++){out[i]=d[i*4]/255;if(out[i]>.5)on++}
-        res(on>out.length*.01?out:null)}catch(e){res(null)}};
+        if(on<=out.length*.01)A.segErr='لم يجد شخصاً في الصورة';res(on>out.length*.01?out:null)}catch(e){A.segErr='تعذّرت قراءة القناع';res(null)}};
       img.onerror=()=>res(null);img.src='data:image/png;base64,'+data.slice(k+1)};
     // صورة أصغر (1280) تكفي المحرك وتقلّل الذاكرة؛ القناع يُعاد إلى دقة الصورة بالمرشّح الموجَّه لاحقاً
     const sm=canvasOf(A.full,1280),k=sm.width/A.W,f=A.face,fx=(f?(f.x0+f.x1)/2:A.W/2)*k,fy=(f?(f.y0+f.y1)/2:A.H/2)*k;
@@ -605,6 +613,7 @@ const CSS=`
 .st-ck.ok i{background:#2c4a33;color:#9fd8aa}.st-ck.warn i{background:#4a3c1f;color:#f0c875}.st-ck.err i{background:#4f2820;color:#f4a08c}.st-ck.info i{background:#2C323A;color:#bfc4c6}
 .st-ck .fx{margin-inline-start:auto;flex:none;height:30px;padding:0 10px;border-radius:8px;background:#93ACEB;color:#0F1830;font-size:12.5px;font-weight:600}
 .st-note{font-size:12px;color:#8E9599;line-height:1.7;margin-top:10px}
+.st-link{display:inline-block;margin-top:6px;background:none;border:1px solid currentColor;border-radius:6px;color:#93ACEB;font:inherit;font-size:12px;padding:4px 10px;cursor:pointer}.st-link:disabled{opacity:.6}
 .st-out{position:absolute;inset:0;z-index:5;background:rgba(8,9,10,.6);display:none;align-items:flex-end;justify-content:center}
 .st-out.show{display:flex}
 .st-sheet{width:100%;max-width:560px;background:#22272E;border-radius:12px 12px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));direction:rtl;max-height:85%;overflow:auto}
@@ -792,8 +801,9 @@ export async function openStudio(opts){
        <div class="st-row sws">${BGS.map(([c,n])=>`<button class="st-sw${!st.keepBg&&st.bg.toUpperCase()===c?' on':''}" style="background:${c}" data-bg="${c}" aria-label="${n}" title="${n}">${allowed.includes(c)?'<span style="position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);width:6px;height:6px;border-radius:50%;background:#7fbf8a"></span>':''}</button>`).join('')}
         <span class="st-sw${!st.keepBg&&!BGS.some(b=>b[0]===st.bg.toUpperCase())?' on':''}" style="background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)" title="لون آخر"><input type="color" value="${st.bg}" aria-label="لون آخر"></span>
         <button class="st-sw orig${st.keepBg?' on':''}" data-keep="1" aria-label="الخلفية الأصلية" title="الخلفية الأصلية"></button></div>
-       ${A&&!A.hasMatte?'<p class="st-note">إزالة الخلفية غير متاحة لهذه الصورة، تُستخدم الخلفية الأصلية.</p>':''}${A&&A.hasMatte?`<p class="st-note">محرك الفصل: ${A.segEngine==='android'?'محرك أندرويد (Google ML Kit)':A.segEngine==='modnet'?'MODNet داخل الصفحة':'الطريقة البديلة'}${A.segEngine!=='android'&&nativeSegState()==='downloading'?'. محرك أندرويد يُنزَّل الآن، أعد فتح الصورة بعد قليل':''}${A.segEngine!=='android'&&A.segOff?'. أُوقف محرك أندرويد مؤقتاً لأنه أغلق التطبيق في محاولة سابقة':''}${A.segEngine!=='android'&&nativeSegState()==='unavailable'?'. محرك أندرويد غير متاح على هذا الهاتف (يحتاج خدمات Google Play)':''}.</p>`:''}
+       ${A&&!A.hasMatte?'<p class="st-note">إزالة الخلفية غير متاحة لهذه الصورة، تُستخدم الخلفية الأصلية.</p>':''}${A&&A.hasMatte?`<p class="st-note">محرك الفصل: ${A.segEngine==='android'?'محرك أندرويد (Google ML Kit)':A.segEngine==='modnet'?'MODNet داخل الصفحة':'الطريقة البديلة'}${A.segEngine!=='android'&&nativeSegState()!=='none'?'. محرك أندرويد لم يُستخدم: '+esc(A.segErr||nativeSegReason()||'سبب غير معروف'):''}.${A.segEngine!=='android'&&nativeSegState()!=='none'&&nativeSegState()!=='ready'||A.segEngine!=='android'&&nativeSegDisabledPeek()?' <button class="st-link" data-segretry>أعد المحاولة بمحرك أندرويد</button>':''}</p>`:''}
        <p class="st-note">النقطة الخضراء تحت اللون تعني أنه مقبول لـ «${nm(spec.name)}». ${spec.note?esc(spec.note):''}</p>`;
+      P.querySelectorAll('[data-segretry]').forEach(b=>b.onclick=()=>{nativeSegReset();b.textContent='جارٍ… أعد فتح الصورة بعد قليل';b.disabled=true});
       P.querySelectorAll('[data-bg]').forEach(b=>b.onclick=()=>{const was=st.keepBg;st.bg=b.dataset.bg;st.keepBg=false;if(was)rebuild();draw();panel()});
       P.querySelector('input[type=color]').oninput=e=>{const was=st.keepBg;st.bg=e.target.value.toUpperCase();st.keepBg=false;if(was)rebuild();draw()};
       P.querySelector('input[type=color]').onchange=()=>panel();
@@ -935,8 +945,15 @@ export async function openStudio(opts){
       im.src=opts.src||URL.createObjectURL(opts.file)});
     const first=!engineReady();
     if(first&&nativeSegState()==='checking'){setLoad(true,'جارٍ التحقق من محرك أندرويد…','',null);await nativeSegWait()}
+    if(first&&nativeSegState()==='downloading'&&!nativeSegDisabledPeek()){
+      // ننتظر تنزيل نموذج أندرويد (مرة واحدة) بدل تحميل المحرك البديل الكبير
+      const t0=Date.now();
+      while(!closed&&nativeSegState()==='downloading'&&Date.now()-t0<90000){const d=nativeSegDetail();
+        setLoad(true,'تنزيل محرك أندرويد','تُنزّله خدمات Google Play مرة واحدة فقط'+(d.phase==='paused'?'. التنزيل متوقف مؤقتاً، تحقق من اتصال الإنترنت.':d.phase==='pending'?'. بانتظار بدء التنزيل…':d.phase==='installing'?'. جارٍ التثبيت…':'.'),d.progress>=0?d.progress/100:null);
+        await new Promise(r=>setTimeout(r,500))}
+      if(closed)return}
     const nat=nativeSegState()==='ready'&&!nativeSegDisabledPeek();
-    setLoad(true,first?(nat?'تجهيز محرك الوجه':'تجهيز الذكاء الاصطناعي'):'جارٍ التحليل…',first?(nat?'محرك قراءة الوجه (نحو 21 م.ب، يُحفظ في الهاتف بعد أول مرة). فصل الخلفية بمحرك أندرويد، ولا تُرسل الصورة إلى أي خادم.':'يُحمَّل مرة واحدة (نحو 62 م.ب) ويعمل داخل جهازك، لا تُرسل الصورة إلى أي خادم.'):'',first?0:null);
+    setLoad(true,first?(nat?'تجهيز محرك الوجه':'تجهيز الذكاء الاصطناعي'):'جارٍ التحليل…',first?(nat?'محرك قراءة الوجه (نحو 21 م.ب، يُحفظ في الهاتف بعد أول مرة). فصل الخلفية بمحرك أندرويد، ولا تُرسل الصورة إلى أي خادم.':'يُحمَّل مرة واحدة (نحو 62 م.ب) ويعمل داخل جهازك، لا تُرسل الصورة إلى أي خادم.'+(nativeSegState()!=='none'?' محرك أندرويد لم يُستخدم: '+nativeSegReason()+'.':'')):'',first?0:null);
     try{E=await getEngine(p=>setLoad(true,null,null,p))}catch(err){engineErr=err;E=null;console.warn(err)}
     if(closed)return;
     setLoad(true,'جارٍ التحليل…','',null);
