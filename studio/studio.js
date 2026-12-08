@@ -57,7 +57,7 @@ async function loadEngine(onp){
     loader=EMB.url('wasm/vision_wasm_internal.js','text/javascript');
   }else{
     // إن توفّر محرك أندرويد لا يُحمَّل MODNet في الذاكرة (يوفّر ذاكرة كبيرة على الهاتف)
-    const nat=nativeSegState()==='ready'&&!nativeSegDisabled();
+    const nat=nativeSegState()==='ready'&&!nativeSegDisabledPeek();
     modP=nat?Promise.resolve(null):loadModnet(read).catch(e=>{console.warn('MODNet',e);return null});if(nat)tick(SIZES.ort+SIZES.modnet);
     let fb,sb,hb;[V,wasm,fb,sb,hb]=await Promise.all([import('./vision_bundle.mjs'),read('wasm/vision_wasm_internal.wasm'),read('models/face.b64.txt'),read('models/selfie.b64.txt'),read('models/hair.b64.txt')]);
     face=b64(fb);selfie=b64(sb);hair=b64(hb);loader=new URL('wasm/vision_wasm_internal.js',BASE).href;
@@ -141,7 +141,7 @@ async function analyze(img,E,onStep){
   }
   // القناع: MODNet (تفريغ حقيقي) إن توفّر، وإلا الطريقة القديمة بنموذجَي الشخص والشعر
   let M=null;
-  if(E&&!A.aiErr){onStep&&onStep('جارٍ فصل الخلفية…');await pause();
+  if(E&&!A.aiErr){onStep&&onStep(nativeSegUsable()?'جارٍ فصل الخلفية بمحرك أندرويد…':'جارٍ فصل الخلفية…');await pause();
     let p=null,hh=null;try{p=segCopy(E.selfie,low,0);hh=segCopy(E.hair,low,-1)}catch(err){console.warn(err);A.aiErr=err}
     if(hh&&hh.w===lw&&hh.h===lh)A.hairLow={data:hh.data.slice(),w:lw,h:lh};
     if(p&&p.w===lw&&p.h===lh){
@@ -159,15 +159,19 @@ const pause=()=>new Promise(r=>setTimeout(r,16));
 
 /* فصل الخلفية بمحرك أندرويد (Google ML Kit) عبر AndroidBridge في تطبيق ورقة.
    يُعيد قناعاً بدقة lw×lh، أو null إن لم يتوفر (المتصفح، أو نسخة تطبيق قديمة، أو لم يُنزَّل النموذج بعد). */
+// محرك أندرويد يفحص توفره عند فتح التطبيق؛ ننتظر انتهاء الفحص قليلاً بدل الرجوع إلى المحرك القديم
+export async function nativeSegWait(ms=4000){const t0=Date.now();while(nativeSegState()==='checking'&&Date.now()-t0<ms)await new Promise(r=>setTimeout(r,200));return nativeSegState()}
+export function nativeSegUsable(){const s=nativeSegState();return (s==='ready'||s==='downloading')&&!nativeSegDisabledPeek()}
+function nativeSegDisabledPeek(){try{return !!localStorage.getItem(SEG_PENDING)||localStorage.getItem(SEG_OFF)===appVer()}catch(e){return false}}
 export function nativeSegState(){try{const B=globalThis.AndroidBridge;return B&&typeof B.segState==='function'?String(B.segState()):'none'}catch(e){return 'none'}}
 // إن أُغلق التطبيق أثناء محاولة سابقة يُوقف محرك أندرويد لهذه النسخة من التطبيق، ويُستعمل MODNet
 const SEG_PENDING='waraqa-seg-pending',SEG_OFF='waraqa-seg-off';
 function appVer(){try{return String(globalThis.AndroidBridge.appVersion())}catch(e){return ''}}
 export function nativeSegDisabled(){try{const v=appVer();if(localStorage.getItem(SEG_PENDING)){localStorage.removeItem(SEG_PENDING);localStorage.setItem(SEG_OFF,v)}return localStorage.getItem(SEG_OFF)===v}catch(e){return false}}
-function nativeAlpha(A,lw,lh){
-  const B=globalThis.AndroidBridge,st=nativeSegState();
-  if(!B||typeof B.segment!=='function'||(st!=='ready'&&st!=='downloading'))return Promise.resolve(null);
-  if(nativeSegDisabled()){A.segOff=true;return Promise.resolve(null)}
+async function nativeAlpha(A,lw,lh){
+  const B=globalThis.AndroidBridge,st=await nativeSegWait();
+  if(!B||typeof B.segment!=='function'||(st!=='ready'&&st!=='downloading'))return null;
+  if(nativeSegDisabled()){A.segOff=true;return null}
   const cb=globalThis.__segCb||(globalThis.__segCb={});
   if(!globalThis.__segDone)globalThis.__segDone=(id,ok,data,w,h)=>{const f=cb[id];if(f){delete cb[id];f(ok,data,w,h)}};
   return new Promise(res=>{
@@ -930,7 +934,9 @@ export async function openStudio(opts){
     const img=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>rej(new Error('تعذّر فتح الصورة'));
       im.src=opts.src||URL.createObjectURL(opts.file)});
     const first=!engineReady();
-    setLoad(true,first?'تجهيز الذكاء الاصطناعي':'جارٍ التحليل…',first?'يُحمَّل مرة واحدة (نحو 62 م.ب) ويعمل داخل جهازك، لا تُرسل الصورة إلى أي خادم.':'',first?0:null);
+    if(first&&nativeSegState()==='checking'){setLoad(true,'جارٍ التحقق من محرك أندرويد…','',null);await nativeSegWait()}
+    const nat=nativeSegState()==='ready'&&!nativeSegDisabledPeek();
+    setLoad(true,first?(nat?'تجهيز محرك الوجه':'تجهيز الذكاء الاصطناعي'):'جارٍ التحليل…',first?(nat?'محرك قراءة الوجه (نحو 21 م.ب، يُحفظ في الهاتف بعد أول مرة). فصل الخلفية بمحرك أندرويد، ولا تُرسل الصورة إلى أي خادم.':'يُحمَّل مرة واحدة (نحو 62 م.ب) ويعمل داخل جهازك، لا تُرسل الصورة إلى أي خادم.'):'',first?0:null);
     try{E=await getEngine(p=>setLoad(true,null,null,p))}catch(err){engineErr=err;E=null;console.warn(err)}
     if(closed)return;
     setLoad(true,'جارٍ التحليل…','',null);
