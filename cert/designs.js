@@ -204,7 +204,7 @@ export const TEMPLATES=[
  {id:'deco-black',name:'آرت ديكو الأسود',cat:'داكن فاخر',fs:['kufi','deco'],metal:'bright',col:{title:'METAL',name:'METAL',text:'#e9dfc6',muted:'#b8a77e',line:'METAL'},lay:{seal:null,foot:176},
   bg(g,T,o){fillAll(g,'#0d0d0f');vignette(g,40,200,'rgba(60,50,30,.35)','rgba(0,0,0,0)');const m=goldAll(g,METAL.bright);
    frame(g,9,.9,m);frame(g,12,.3,m);decoCorner(g,12,12,1,1,40,m,.45);decoCorner(g,W-12,12,-1,1,40,m,.45);decoCorner(g,12,H-12,1,-1,40,m,.45);decoCorner(g,W-12,H-12,-1,-1,40,m,.45);
-   if(!o.logo)fan(g,CX,26,14,12,m,.3,false);fan(g,CX,H-12,13,12,m,.3,true);g.fillStyle=m;g.fillRect(CX-60,48,120,.5);g.fillRect(CX-45,50,90,.25)}},
+   if(!o.logo)fan(g,CX,12,12,12,m,.3,false);fan(g,CX,H-12,13,12,m,.3,true);g.fillStyle=m;g.fillRect(CX-60,48,120,.5);g.fillRect(CX-45,50,90,.25)}},
  {id:'deco-ivory',name:'آرت ديكو العاجي',cat:'حديث',fs:['kufi','deco'],metal:'gold',col:{title:INK,name:'METAL',text:'#2b2b2b',muted:'#6d6455',line:'METAL'},lay:{seal:[CX,171,13]},
   bg(g,T,o){fillAll(g,'#faf7f0');grain(g,.05);const m=goldAll(g,METAL.gold);g.fillStyle=INK;g.fillRect(0,0,W,5);g.fillRect(0,H-5,W,5);
    frame(g,10,.6,INK);frame(g,12.5,.9,m);decoCorner(g,12.5,12.5,1,1,36,m,.4);decoCorner(g,W-12.5,12.5,-1,1,36,m,.4);decoCorner(g,12.5,H-12.5,1,-1,36,m,.4);decoCorner(g,W-12.5,H-12.5,-1,-1,36,m,.4);
