@@ -1,0 +1,5 @@
+Fonts used by the certificates feature (subset to Arabic/Latin and converted to WOFF2).
+All are licensed under the SIL Open Font License 1.1 (see OFL.txt), from github.com/google/fonts:
+Aref Ruqaa, Amiri, Reem Kufi, El Messiri, Rakkas, Great Vibes, Pinyon Script, Italianno,
+Cinzel, Cinzel Decorative, Playfair Display, Cormorant Garamond, UnifrakturMaguntia, Marcellus.
+IBM Plex Sans Arabic is loaded from ../../cv/fonts (also OFL 1.1).

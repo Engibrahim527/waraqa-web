@@ -375,6 +375,7 @@ const P={
  redo:'<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
  paper:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
  tpl:'<rect x="3" y="4" width="18" height="16" rx="2"/><rect x="6" y="8" width="7" height="5" rx="1"/><path d="M15.5 9h2.5M15.5 12h2.5M6 16.5h12"/>',
+ award:'<circle cx="12" cy="9" r="5.5"/><path d="M8.5 13.5L7 21l5-2.5 5 2.5-1.5-7.5"/><path d="M12 6.5l.8 1.6 1.7.2-1.2 1.2.3 1.7-1.6-.8-1.6.8.3-1.7-1.2-1.2 1.7-.2z"/>',
  user:'<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M7 18a5 5 0 0 1 10 0"/>',
  pageplus:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9 14h6"/>',
  plus:'<path d="M12 5v14M5 12h14"/>',
@@ -757,9 +758,10 @@ function addSheet(){
     <div class="group-t">أخرى</div><div class="list">
      <button class="row" id="aPhoto"><span class="ic">${ic('user')}</span><span class="tx"><b>صورة شخصية</b><span>إزالة الخلفية وقص تلقائي حسب الجهة: جواز، تأشيرة، 4×6، بدلة رسمية</span></span></button>
      <button class="row" id="aCv"><span class="ic">${ic('user')}</span><span class="tx"><b>السيرة الذاتية العالمية</b><span>قوالب بمعايير ATS وأوروبا والخليج، مع فحص يرفع فرصتك، وملف PDF نصي حقيقي</span></span></button>
+     <button class="row" id="aCert"><span class="ic">${ic('award')}</span><span class="tx"><b>شهادات التقدير</b><span>31 قالباً فاخراً بالعربية والإنجليزية، وشهادة لكل اسم من قائمتك دفعة واحدة</span></span></button>
      <button class="row" id="aMark"><span class="ic">${ic('pen')}</span><span class="tx"><b>التوقيع والختم</b><span>صوّر توقيعك أو ختمك أو ارسمه، ثم ضعه فوق أي مستند بحجمه الحقيقي</span></span></button>
      <button class="row" id="aFree"><span class="ic">${ic('image')}</span><span class="tx"><b>ورقة أو صورة بحجم حر</b><span>تحدّد مقاسها بنفسك بعد الإضافة</span></span></button></div>`,b=>{
-    bindTplRows(b);$('#aAll').onclick=()=>tplSheet();$('#aPhoto').onclick=photoSheet;$('#aFree').onclick=()=>openPicker({});$('#aMark').onclick=marksSheet;$('#aCv').onclick=()=>{closeSheet();openCvBuilder()};
+    bindTplRows(b);$('#aAll').onclick=()=>tplSheet();$('#aPhoto').onclick=photoSheet;$('#aFree').onclick=()=>openPicker({});$('#aMark').onclick=marksSheet;$('#aCv').onclick=()=>{closeSheet();openCvBuilder()};$('#aCert').onclick=()=>{closeSheet();openCertBuilder()};
   });
 }
 function paperSheet(){
@@ -1146,7 +1148,19 @@ function drawPad(){
 }
 
 /* ---------- السيرة الذاتية (وحدة منفصلة تُحمَّل عند الطلب) ---------- */
-let cvMem=null;
+let cvMem=null,certMem=null;
+async function openCertBuilder(){
+  let mod;try{mod=await import('./cert/cert.js?v='+encodeURIComponent(APP_VERSION))}catch(e){toast('تعذّر فتح الشهادات، تحقق من الاتصال');return}
+  mod.openCert({
+    load:async()=>ui.priv?certMem:await DB.get('cert'),
+    save:async v=>{if(ui.priv){certMem=v;return}await DB.set('cert',JSON.parse(JSON.stringify(v)))},
+    marks:async()=>ui.priv?memMarks:await marksLoad(),
+    icon:n=>ic(n),toast,saveFile:async(name,blob)=>{const r=await saveFile(name,blob);if(r==='saved')toast(name.endsWith('.pdf')?'حُفظت الشهادات PDF':'حُفظت الصورة')},
+    printPdf:async(blob,name,w,h)=>{if(window.AndroidBridge&&window.AndroidBridge.printPdf){window.AndroidBridge.printPdf(name,await blobB64(blob),w,h);return}
+      const u=URL.createObjectURL(blob);const win=window.open(u,'_blank');if(!win){await saveFile(name,blob);toast('احفظ الملف ثم اطبعه')}},
+    pickImage:cb=>pickFile(false,f=>{const r=new FileReader();r.onload=()=>cb(String(r.result));r.readAsDataURL(f)})
+  });
+}
 async function openCvBuilder(){
   let mod;try{mod=await import('./cv/cv.js?v='+encodeURIComponent(APP_VERSION))}catch(e){toast('تعذّر فتح السيرة الذاتية، تحقق من الاتصال');return}
   mod.openCV({
@@ -1763,7 +1777,7 @@ function calibSheet(){
 /* ---------- Boot ---------- */
 /* ---------- التحديث التلقائي ----------
    عند فتح التطبيق أو الرجوع إليه نتحقق من رقم الإصدار المنشور؛ إن تغيّر نعيد التحميل (العمل محفوظ تلقائياً). */
-const APP_VERSION='2026.12.09-0200';
+const APP_VERSION='2026.12.09-0300';
 let lastVerCheck=0;
 function aboutHtml(){
   const ver=APP_VERSION.startsWith('__')?'':APP_VERSION;let src='',app='',why='',bundled=false;
@@ -1841,7 +1855,7 @@ async function boot(){
   if(ui.priv)showSaveState();else if(!ok)showSaveState();else if(state.els.length)setStatus('ok','محفوظ على هذا الجهاز');
 }
 // زر الرجوع في تطبيق أندرويد: يغلق أعلى نافذة مفتوحة أولاً
-window.__androidBack=()=>{if($('#sheet').classList.contains('show')&&document.querySelector('.cv')){closeSheet();return true}{const pd=document.querySelector('.pad');if(pd){pd.querySelector('[data-x="close"]').click();return true}}{const cv=document.querySelector('.cv');if(cv){cv.querySelector('[data-x="close"]').click();return true}}const st=document.querySelector('.st');if(st){const o=st.querySelector('.st-out.show');if(o){o.classList.remove('show');return true}st.querySelector('[data-a="close"]').click();return true}
+window.__androidBack=()=>{if($('#sheet').classList.contains('show')&&document.querySelector('.cv')){closeSheet();return true}{const pd=document.querySelector('.pad');if(pd){pd.querySelector('[data-x="close"]').click();return true}}{const cv=document.querySelector('.cv');if(cv){cv.querySelector('[data-x="close"]').click();return true}}{const ct=document.querySelector('.ct');if(ct){const bz=ct.querySelector('.busy');if(bz)return true;ct.querySelector('[data-x="close"]').click();return true}}const st=document.querySelector('.st');if(st){const o=st.querySelector('.st-out.show');if(o){o.classList.remove('show');return true}st.querySelector('[data-a="close"]').click();return true}
   if($('#editor').classList.contains('show')){$('#edBack').click();return true}
   if($('#sheet').classList.contains('show')){closeSheet();return true}
   if(sel){select(null);return true}return false};
