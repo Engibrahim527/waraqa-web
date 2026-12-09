@@ -5,7 +5,7 @@ export const FONTS={
   amiri:['CtAmiri','../cert/fonts/Amiri.woff2','400'],amiriB:['CtAmiri','../cert/fonts/Amiri-Bold.woff2','700'],
   plex:['WaraqaAr','../cv/fonts/IBMPlexSansArabic-Regular.ttf','400'],plexB:['WaraqaArB','../cv/fonts/IBMPlexSansArabic-Bold.ttf','400'],
 };
-const FACES={naskh:{r:['CtAmiri',400],b:['CtAmiri',700],lh:1.9},modern:{r:['WaraqaAr',400],b:['WaraqaArB',400],lh:1.7}};
+const FACES={naskh:{r:['CtAmiri',400],b:['CtAmiri',700],lh:1.78},modern:{r:['WaraqaAr',400],b:['WaraqaArB',400],lh:1.7}};
 export const fontKeys=d=>d.font==='modern'?['plex','plexB']:['amiri','amiriB'];
 
 const AR_DIG='٠١٢٣٤٥٦٧٨٩';
@@ -74,7 +74,9 @@ export function layout(d,imgs={}){
   const splitItems=s=>String(s||'').split('\n').map(x=>x.trim()).filter(Boolean);
 
   /* العناصر القصيرة (تعاريف، معاني كلمات) تُصفّ أفقياً بأعمدة متساوية بدل سطر لكل عنصر */
-  function grid(items,ind,ww,p,end){if(p.cols==='v'||+p.lines||items.length<2)return false;const gap=z*2.2;const ew=end?width(end,R,z)+z:0;
+  /* المصطلح القصير: كلمة إلى ثلاث كلمات بلا علامة جملة (تعريف، معنى كلمة، مفرد وجمع) */
+  const isTerm=t=>String(t).trim().split(/\s+/).length<=3&&!/[.؟?!:،,…]$/.test(String(t).trim())&&!/\.{3}|_{3}|…/.test(t);
+  function grid(items,ind,ww,p,end){if(p.cols==='v'||+p.lines||items.length<2||!items.every(isTerm))return false;const gap=z*2.2;const ew=end?width(end,R,z)+z:0;
     const wd=items.map((t,j)=>width(numLab(j)+t,R,z)+ew);const mx=Math.max(...wd);let n=Math.min(items.length,4,Math.floor((ww+gap)/(mx+gap)));if(n<2)return false;
     const rows=Math.ceil(items.length/n);n=Math.ceil(items.length/rows);const colW=ww/n;
     for(let r=0;r<rows;r++){need(lh);y+=lh;for(let c=0;c<n;c++){const j=r*n+c;if(j>=items.length)break;const lab=numLab(j);tx(lab,sx(ind+c*colW),y,R,z);tx(items[j],sx(ind+c*colW+width(lab,R,z)),y,R,z);if(end)tx(end,sx(ind+(c+1)*colW-(c<n-1?gap*.6:0)),y,R,z,{al:'end'})}}return true}
@@ -84,12 +86,14 @@ export function layout(d,imgs={}){
       if(cols===2){const cwid=(ww-4)/2;for(let j=0;j<items.length;j+=2){const a=lines(fx(items[j]),R,cwid-width(numLab(j),R,z)),b=items[j+1]!=null?lines(fx(items[j+1]),R,cwid-width(numLab(j+1),R,z)):[];const n=Math.max(a.length,b.length);need(n*lh);const y0=y;
           [[a,j,0],[b,j+1,cwid+4]].forEach(([L,jj,off])=>{if(!L.length)return;const nw=width(numLab(jj),R,z);L.forEach((t,i)=>{const yy=y0+(i+1)*lh;if(i===0)tx(numLab(jj),sx(ind+off),yy,R,z);tx(t,sx(ind+off+nw),yy,R,z)})});y=y0+n*lh}}
       else if(!grid(items.map(fx),ind,ww,p))items.forEach((s,j)=>{itemBlock(numLab(j),fx(s),ind,ww);if(+p.lines)dotted(ind+width(numLab(j),R,z),+p.lines)})}
-    else if(p.type==='tf'){const br='(          )';const bw=width(br,R,z)+3;if(!grid(items,ind,ww,{cols:p.cols},br))items.forEach((s,j)=>itemBlock(numLab(j),s,ind,ww,{endW:bw,end:br}))}
+    else if(p.type==='tf'){const br='(          )';const bw=width(br,R,z)+3;items.forEach((s,j)=>itemBlock(numLab(j),s,ind,ww,{endW:bw,end:br}))}
     else if(p.type==='mcq'){const MQ=(p.mcq||[]).filter(q=>q&&(q.q||(q.o||[]).some(Boolean)));const OL=ar?LETTERS_AR:['a','b','c','d','e','f'];const lab=i=>ar?OL[i]+'- ':OL[i]+') ';
       {/* صف واحد لكل فقرة بأعمدة بدائل متناسقة إن اتسعت */const gap=z*2;const op=q=>(q.o||[]).filter(x=>String(x||'').trim());const no=Math.max(0,...MQ.map(q=>op(q).length));
         const sw=Math.max(0,...MQ.map((q,j)=>width(numLab(j)+(q.q||''),R,z)));const ow=Math.max(0,...MQ.map(q=>Math.max(0,...op(q).map((o,i)=>width(lab(i)+o,R,z)))));
         if(MQ.length&&no&&MQ.every(q=>q.q)&&sw+gap+no*(ow+gap)<=ww){MQ.forEach((q,j)=>{need(lh);y+=lh;const nl=numLab(j);tx(nl,sx(ind),y,R,z);tx(q.q,sx(ind+width(nl,R,z)),y,R,z);
-          const ox=Math.max(sw+gap,ww-no*(ow+gap)+gap);op(q).forEach((o,i)=>tx(lab(i)+o,sx(ind+ox+i*(ow+gap)),y,R,z))});return}}
+          const ox=Math.max(sw+gap,ww-no*(ow+gap)+gap);op(q).forEach((o,i)=>tx(lab(i)+o,sx(ind+ox+i*(ow+gap)),y,R,z))});return}
+        /* وإلا: السؤال في سطر والبدائل تحته بأعمدة ثابتة موحّدة لكل الفقرات */
+        const nw0=width(numLab(0),R,z),slot=(ww-nw0)/Math.max(no,1);if(MQ.length&&no&&ow+gap*.5<=slot){MQ.forEach((q,j)=>{const nw=itemBlock(numLab(j),q.q||'',ind,ww,{extra:lh});need(lh);y+=lh;op(q).forEach((o,i)=>tx(lab(i)+o,sx(ind+nw+i*slot),y,R,z))});return}}
       MQ.forEach((q,j)=>{
       const opts=(q.o||[]).filter(x=>String(x||'').trim());
       {const nl=numLab(j),st=q.q||'',gap=z*2;const w0=width(nl,R,z),ws=width(st,R,z),wo=opts.map((o,i)=>width(lab(i)+o,R,z));
@@ -97,7 +101,7 @@ export function layout(d,imgs={}){
       const nw=itemBlock(numLab(j),q.q||'',ind,ww,{extra:lh});
       const avail=ww-nw;const wds=opts.map((o,i)=>width(lab(i)+o,R,z));let per=opts.length;if(Math.max(...wds,0)>avail/per-3)per=Math.ceil(opts.length/2);if(Math.max(...wds,0)>avail/per-3)per=1;
       for(let i=0;i<opts.length;i+=per){const row=opts.slice(i,i+per);if(per===1){row.forEach((o,r)=>itemBlock(lab(i+r),o,ind+nw,avail))}else{need(lh);y+=lh;row.forEach((o,r)=>tx(lab(i+r)+o,sx(ind+nw+r*avail/per),y,R,z))}}})}
-    else if(p.type==='match'){const A=splitItems(p.left),Bc=splitItems(p.right);const half=(ww-6)/2;need(lh*2);y+=lh;
+    else if(p.type==='match'){const A=splitItems(p.left),Bc=splitItems(p.right);const half=(ww-6)/2;const blk=(Math.max(A.length,Bc.length)+1)*lh;need(blk<(bottom()-m)*.4?blk:lh*2);y+=lh;
       tx(ar?'العمود (أ)':'Column A',sx(ind),y,B,z);tx(ar?'العمود (ب)':'Column B',sx(ind+half+6),y,B,z);
       const n=Math.max(A.length,Bc.length);for(let j=0;j<n;j++){const la=numLab(j),lb=ar?LETTERS_AR[j]+'- ':LETTERS_EN[j].toLowerCase()+') ';const a=A[j]!=null?lines(A[j],R,half-width(la,R,z)):[],b=Bc[j]!=null?lines(Bc[j],R,half-width(lb,R,z)):[];
         const k=Math.max(a.length,b.length);need(k*lh);const y0=y;[[a,la,0],[b,lb,half+6]].forEach(([L,lab,off])=>{const nw=width(lab,R,z);L.forEach((t,i)=>{const yy=y0+(i+1)*lh;if(i===0)tx(lab,sx(ind+off),yy,R,z);tx(t,sx(ind+off+nw),yy,R,z)})});y=y0+k*lh}}
@@ -110,12 +114,12 @@ export function layout(d,imgs={}){
 
   (d.qs||[]).forEach((q,i)=>{const parts=q.parts||[];const single=parts.length===1;const lab=ar?`س${dg(i+1)}/ `:`Q${i+1}/ `;const mk=marksText(q.marks,ar,dg);
     const title=(q.text||'').trim()||(single?(parts[0].text||''):'');const used=!(q.text||'').trim()&&single;
-    const lw=width(lab,B,z),mw=mk?width(mk,B,z)+3:0;const TL=wrap(title,B,z,cw-lw-mw);need(TL.length*lh+lh*1.5);
+    const lw=width(lab,B,z),mw=mk?width(mk,B,z)+3:0;const TL=wrap(title,B,z,cw-lw-mw);const p0=parts[0]||{};const n0=p0.type==='match'?Math.max(splitItems(p0.left).length,splitItems(p0.right).length)+1:p0.type==='mcq'?(p0.mcq||[]).length:splitItems(p0.items).length;need(TL.length*lh+lh*(single?.6+Math.min(Math.max(n0,1),6):1.5));
     TL.forEach((t,j)=>{y+=lh;if(j===0){tx(lab,sx(0),y,B,z);if(mk)tx(mk,ex(0),y,B,z,{al:'end'})}tx(t,sx(lw),y,B,z)});if(!TL.length){y+=lh;tx(lab,sx(0),y,B,z);if(mk)tx(mk,ex(0),y,B,z,{al:'end'})}
     parts.forEach((p,pi)=>{if(single){if(!used&&p.text){const L=wrap(p.text,B,z,cw-lw);L.forEach(t=>{need(lh);y+=lh;tx(t,sx(lw),y,B,z)})}part(p,lw,true)}
       else{const pl=ar?LET[pi]+'- ':LET[pi]+') ';const pm=marksText(p.marks,ar,dg);const plw=width(pl,B,z),pmw=pm?width(pm,R,z)+3:0;const L=wrap(p.text||'',B,z,cw-lw-plw-pmw);need(Math.max(1,L.length)*lh+lh*1.2);
         (L.length?L:['']).forEach((t,j)=>{y+=lh;if(j===0){tx(pl,sx(lw),y,B,z);if(pm)tx(pm,ex(0),y,R,z,{al:'end'})}tx(t,sx(lw+plw),y,B,z)});part(p,lw+plw,false);y+=lh*.2}});
-    y+=lh*.45});
+    y+=lh*.35});
 
   /* ---- الختام ---- */
   if(d.closing||d.teacher||d.principal){need(lh*3.2);y+=lh*.6;if(d.closing){y+=lh;tx(d.closing,PW/2,y,B,z,{dir:ar?'rtl':'ltr',al:'center'})}
