@@ -225,14 +225,14 @@ export async function openExam(host){
   libView();
 }
 
-async function shrink(src,max,png){const i=await new Promise((r,j)=>{const im=new Image();im.onload=()=>r(im);im.onerror=j;im.src=src});
+export async function shrink(src,max,png){const i=await new Promise((r,j)=>{const im=new Image();im.onload=()=>r(im);im.onerror=j;im.src=src});
   const s=Math.min(1,max/Math.max(i.width,i.height));const c=document.createElement('canvas');c.width=Math.round(i.width*s);c.height=Math.round(i.height*s);const g=c.getContext('2d');if(!png){g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height)}g.drawImage(i,0,0,c.width,c.height);return png?c.toDataURL('image/png'):c.toDataURL('image/jpeg',.88)}
 
 /* صفحة رمادية مضغوطة بلا فقد (النص حاد تماماً عند الطباعة) */
-async function grayFlate(c){const g=c.getContext('2d');const {data}=g.getImageData(0,0,c.width,c.height);const n=c.width*c.height;const out=new Uint8Array(n);
+export async function grayFlate(c){const g=c.getContext('2d');const {data}=g.getImageData(0,0,c.width,c.height);const n=c.width*c.height;const out=new Uint8Array(n);
   for(let i=0,j=0;i<n;i++,j+=4)out[i]=(data[j]*77+data[j+1]*150+data[j+2]*29)>>8;
   const cs=new Blob([out]).stream().pipeThrough(new CompressionStream('deflate'));return {w:c.width,h:c.height,bytes:new Uint8Array(await new Response(cs).arrayBuffer())}}
-function writePdf(pages,Wp,Hp,dpi){const enc=new TextEncoder();const parts=[];let len=0;const offs=[];const push=x=>{const u=typeof x==='string'?enc.encode(x):x;parts.push(u);len+=u.length};
+export function writePdf(pages,Wp,Hp,dpi){const enc=new TextEncoder();const parts=[];let len=0;const offs=[];const push=x=>{const u=typeof x==='string'?enc.encode(x):x;parts.push(u);len+=u.length};
   const pt=v=>(v*72/dpi).toFixed(3);const PW=pt(Wp),PH=pt(Hp);let n=3;const P=pages.map(()=>({page:n++,content:n++,img:n++}));
   const obj=(no,body)=>{offs[no]=len;push(`${no} 0 obj\n`);typeof body==='string'?push(body):body();push('\nendobj\n')};
   push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,`<< /Type /Pages /Kids [${P.map(p=>p.page+' 0 R').join(' ')}] /Count ${P.length} >>`);
