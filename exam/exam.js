@@ -10,7 +10,7 @@ const GRADES=['الأول الابتدائي','الثاني الابتدائي',
 const TIMES=['ساعة واحدة','ساعة ونصف','ساعتان','ساعتان ونصف','ثلاث ساعات','45 دقيقة','30 دقيقة'];
 const TYPES=[['list','أسئلة وتعاريف'],['blank','املأ الفراغ'],['tf','صح وخطأ'],['mcq','اختيار'],['match','صِل'],['text','نص أو قطعة'],['image','صورة أو شكل']];
 const PRESETS={ar:{
-  list:['عرّف ما يأتي:','علّل ما يأتي:','وضّح ما يأتي:','ما الفرق بين:','عدّد ما يأتي:','اذكر ما يأتي:','أجب عن الأسئلة الآتية:','حل المسائل الآتية:','حل المسألة الآتية:','أعرب ما تحته خط:','اكتب المصطلح العلمي الدال على كل عبارة مما يأتي:','ماذا يحدث عند:','قارن بين:','اشرح ما يأتي:','استخرج من النص ما يأتي:'],
+  list:['عرّف ما يأتي:','علّل ما يأتي:','وضّح ما يأتي:','ما الفرق بين:','عدّد ما يأتي:','اذكر ما يأتي:','أجب عن الأسئلة الآتية:','حل المسائل الآتية:','حل المسألة الآتية:','أعرب ما تحته خط:','اكتب المصطلح العلمي الدال على كل عبارة مما يأتي:','ماذا يحدث عند:','قارن بين:','اشرح ما يأتي:','استخرج من النص ما يأتي:','اكتب معاني الكلمات الآتية:','هات مفرد أو جمع أو مضاد ما يأتي:'],
   blank:['املأ الفراغات الآتية بما يناسبها:','أكمل ما يأتي:','املأ الفراغات بالكلمات المناسبة:'],
   tf:['ضع علامة (صح) أمام العبارة الصحيحة وعلامة (خطأ) أمام العبارة الخاطئة وصحّح الخطأ إن وجد:','ضع علامة (صح) أو (خطأ) أمام كل عبارة مما يأتي:'],
   mcq:['اختر الإجابة الصحيحة لكل مما يأتي:','اختر الإجابة الصحيحة من بين الأقواس:'],
@@ -128,7 +128,7 @@ export async function openExam(host){
       <label class="f"><span>الأرقام</span></label>${seg('digits',[['ar','١ ٢ ٣'],['en','1 2 3']])}
       <label class="f"><span>الورق</span></label>${seg('paper',[['A4','A4 كاملة'],['A5x2','نسختان في الورقة']])}<p class="ex-hint">«نسختان في الورقة» تطبع الامتحان مرتين على ورقة A4 بالعرض لتقصّها نصفين وتوفّر الورق.</p>
       <label class="chk"><input type="checkbox" data-c="border" ${d.border?'checked':''}>إطار حول الصفحة</label>
-      <label class="chk"><input type="checkbox" data-c="fit" ${d.fit!==false?'checked':''}>توفير الورق: تصغير الخط قليلاً إن فاضت الأسئلة سطوراً قليلة عن الصفحة</label></div>
+      <label class="chk"><input type="checkbox" data-c="fit" ${d.fit!==false?'checked':''}>توفير الورق: جمع الأسئلة في ورقة واحدة بتصغير الخط والمسافات قليلاً، إلا إن كانت الأسئلة طويلة</label></div>
     <button class="btn ghost wide" data-x="delete" style="width:100%">حذف هذا الامتحان</button>`;
     bindCommon(m)}
   function bindCommon(m){
@@ -139,7 +139,7 @@ export async function openExam(host){
   /* ---- الأسئلة ---- */
   const typeName=t=>(TYPES.find(x=>x[0]===t)||[])[1];
   function qsView(m){const P=PRESETS[AR()?'ar':'en'];
-    m.innerHTML=`<p class="ex-hint">اكتب كل عنصر في سطر مستقل (كل تعريف أو تعليل أو فراغ أو عبارة صح وخطأ). للفراغ اكتب ثلاث نقاط ... أو ___ .</p>`+
+    m.innerHTML=`<p class="ex-hint">اكتب كل عنصر في سطر مستقل (كل تعريف أو تعليل أو فراغ أو عبارة صح وخطأ). للفراغ اكتب ثلاث نقاط ... أو ___ . العناصر القصيرة كالتعاريف ومعاني الكلمات تُصفّ أفقياً تلقائياً لتوفير المساحة.</p>`+
       d.qs.map((q,i)=>`<div class="q" data-q="${i}"><div class="qh"><b>${AR()?'السؤال '+(ORD[i]||i+1):'Question '+(i+1)}</b><input data-qm="${i}" value="${esc(q.marks)}" inputmode="numeric" aria-label="الدرجة"><span style="font-size:12px;color:var(--ink-3)">درجة</span>
         ${i>0?`<button data-qup="${i}" aria-label="أعلى">↑</button>`:''}<button data-qdup="${i}">نسخ</button><button data-qdel="${i}">حذف</button></div><div class="qb">
         ${q.parts.length>1?`<label class="f"><span>نص السؤال العام (اختياري)</span><input data-qt="${i}" value="${esc(q.text)}" placeholder="${AR()?'مثال: أجب عن فرعين مما يأتي:':'e.g. Answer two of the following:'}" dir="auto"></label>`:''}
@@ -150,7 +150,7 @@ export async function openExam(host){
   function partHtml(q,i,p,j,P){const multi=q.parts.length>1;const key=`${i}:${j}`;const presets=P[p.type]||[];
     let body='';
     if(p.type==='list'||p.type==='blank'||p.type==='tf')body=`<label class="f"><span>${p.type==='tf'?'العبارات (عبارة في كل سطر)':p.type==='blank'?'الجمل (جملة في كل سطر، والفراغ ...)':'العناصر (عنصر في كل سطر)'}</span><textarea data-pf="${key}:items" dir="auto" rows="4">${esc(p.items)}</textarea></label>
-      ${p.type==='list'?`<div class="g2"><label class="f"><span>الترتيب</span><select data-pf="${key}:cols"><option value="1" ${+p.cols!==2?'selected':''}>عمود واحد</option><option value="2" ${+p.cols===2?'selected':''}>عمودان</option></select></label>
+      ${p.type==='list'?`<div class="g2"><label class="f"><span>الترتيب</span><select data-pf="${key}:cols"><option value="1" ${p.cols!=='v'&&+p.cols!==2?'selected':''}>تلقائي (القصير أفقياً)</option><option value="v" ${p.cols==='v'?'selected':''}>عنصر في كل سطر</option><option value="2" ${+p.cols===2?'selected':''}>عمودان</option></select></label>
       <label class="f"><span>أسطر للإجابة بعد كل عنصر</span><select data-pf="${key}:lines">${[0,1,2,3,4,5,6,8].map(n=>`<option ${+p.lines===n?'selected':''}>${n}</option>`).join('')}</select></label></div>`:''}`;
     else if(p.type==='mcq')body=(p.mcq||[]).map((it,k)=>`<div class="mc"><div class="ph"><b>${k+1}-</b><button class="x" data-mdel="${key}:${k}">حذف</button></div><input data-mq="${key}:${k}" value="${esc(it.q)}" placeholder="${AR()?'نص السؤال':'Question'}" dir="auto" style="margin-bottom:6px">
       <div class="g2">${[0,1,2,3].map(o=>`<input data-mo="${key}:${k}:${o}" value="${esc(it.o[o]||'')}" placeholder="${AR()?LETTERS_AR[o]:'abcd'[o]}" dir="auto">`).join('')}</div></div>`).join('')+`<button class="addb" data-madd="${key}" style="margin-top:8px">+ ${AR()?'فقرة اختيار':'Item'}</button>`;
@@ -176,7 +176,7 @@ export async function openExam(host){
   async function prevView(m){m.innerHTML='<div class="prev"></div><p class="ex-hint" style="text-align:center">جارٍ التحضير…</p>';try{await fonts()}catch(e){host.toast('تعذّر تحميل الخط، تحقق من الاتصال')}
     const im=await imgs();const L=layout(d,im);const box=m.querySelector('.prev');const w=box.clientWidth||360;const k=w*Math.min(2,devicePixelRatio||1)/L.PW;
     L.pages.forEach((_,i)=>{const c=document.createElement('canvas');c.width=Math.round(L.PW*k);c.height=Math.round(L.PH*k);drawPage(c.getContext('2d'),L,i,k,im);box.appendChild(c)});
-    m.querySelector('.ex-hint').textContent=(L.shrunk?'صُغّر الخط قليلاً لتوفير ورقة · ':'')+`${L.pages.length===1?'صفحة واحدة':L.pages.length===2?'صفحتان':L.pages.length+' صفحات'}${L.A5?' بحجم A5، وتُطبع نسختان في كل ورقة A4':' بحجم A4'}`}
+    m.querySelector('.ex-hint').textContent=(L.shrunk?'صُغّر الخط والمسافات قليلاً لتوفير ورقة · ':'')+`${L.pages.length===1?'صفحة واحدة':L.pages.length===2?'صفحتان':L.pages.length+' صفحات'}${L.A5?' بحجم A5، وتُطبع نسختان في كل ورقة A4':' بحجم A4'}`}
 
   /* ---- PDF ---- */
   async function makePdf(){await fonts();const im=await imgs();const L=layout(d,im);const DPI=300,k=DPI/25.4;const out=[];
