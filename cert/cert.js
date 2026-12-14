@@ -59,10 +59,10 @@ export async function openCert(host){
   try{marks=(await host.marks())||[]}catch(e){}
   const imgCache=new Map();const img=src=>{if(!src)return Promise.resolve(null);if(imgCache.has(src))return imgCache.get(src);const p=new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});imgCache.set(src,p);return p};
   const ov=document.createElement('div');ov.className='ct';document.body.appendChild(ov);
-  const save=()=>{clearTimeout(saveT);saveT=setTimeout(()=>host.save(d),400)};
+  let dirty=false;const save=()=>{dirty=true;clearTimeout(saveT);saveT=setTimeout(()=>host.save(d),400)};
   const T=()=>TEMPLATES.find(t=>t.id===d.tpl)||TEMPLATES[0];
   const names=()=>parseNames(d.names);
-  const close=()=>{host.save(d);ov.remove();host.onClose&&host.onClose()};
+  const close=()=>{clearTimeout(saveT);if(dirty)host.save(d);ov.remove();host.onClose&&host.onClose()};
   async function imgs(){const sigs=await Promise.all(d.sigs.map(s=>{const m=s.mark&&marks.find(x=>x.id===s.mark);return img(m&&m.src)}));return {logo:await img(d.logo),sigs}}
   async function draw(c,Tp,k,name,extra,layer){const g=c.getContext('2d');g.setTransform(k,0,0,k,0,0);g.clearRect(0,0,PAGE.W,PAGE.H);renderCert(g,Tp,d,name,extra,layer,await imgs())}
 

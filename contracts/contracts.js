@@ -88,14 +88,14 @@ export async function openContracts(host){
   let d=null,tab='parties',saveT,q='';
   const ov=document.createElement('div');ov.className='kx';document.body.appendChild(ov);
   const persist=()=>{clearTimeout(saveT);saveT=setTimeout(()=>host.save(st),400)};
-  const save=()=>{if(d){d.updated=Date.now();const i=st.docs.findIndex(x=>x.id===d.id);if(i<0)st.docs.unshift(d);else st.docs[i]=d}persist()};
+  const save=()=>{if(d){d.updated=Date.now();try{d.ltitle=docTitle(d)}catch(e){}const i=st.docs.findIndex(x=>x.id===d.id);if(i<0)st.docs.unshift(d);else st.docs[i]=d}persist()};
   const T=()=>tplById(d.tpl);
   /* حفظ الأطراف في «الأشخاص» لإعادة استعمالهم */
   function keepPeople(){if(!d)return;for(const k in d.p){const p=d.p[k];if(!p||!String(p.name||'').trim())continue;const key=x=>(x.nid&&p.nid&&toEn(x.nid)===toEn(p.nid))||x.name.trim()===p.name.trim();
       const o={name:p.name.trim(),g:p.g,idt:p.idt,nid:p.nid||'',addr:p.addr||'',job:p.job||'',phone:p.phone||'',idF:p.idF||null,idB:p.idB||null,t:Date.now()};const i=st.people.findIndex(key);
       if(i<0)st.people.unshift({id:uid(),...o});else st.people[i]={...st.people[i],...Object.fromEntries(Object.entries(o).filter(([,x])=>x))}}st.people=st.people.slice(0,300)}
   const leave=()=>{keepPeople();save();host.save(st)};
-  const close=()=>{clearTimeout(saveT);if(d)keepPeople();host.save(st);ov.remove()};
+  const close=()=>{clearTimeout(saveT);if(d)keepPeople();host.save(st);ov.remove();host.onClose&&host.onClose()};
   const imgCache=new Map();const img=src=>{if(!src)return Promise.resolve(null);if(imgCache.has(src))return imgCache.get(src);const p=new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});imgCache.set(src,p);return p};
   async function imgs(){const o={};for(const k in d.p){const p=d.p[k];if(p.idF)o['idF_'+k]=await img(p.idF);if(p.idB)o['idB_'+k]=await img(p.idB);if(p.mark){const m=marks.find(x=>x.id===p.mark);if(m)o['mk_'+k]=await img(m.src)}}return o}
   const fonts=()=>Promise.all(fontKeys(d).map(loadFont));
@@ -214,5 +214,6 @@ export async function openContracts(host){
         if(x==='pdf')await host.saveFile(fname(),blob);else await host.printPdf(blob,fname(),8268,11693)}catch(e){console.error(e);busy(false);host.toast('تعذّر إنشاء الملف')}finally{b.disabled=false}}
   });
   ov.backHandler=()=>{if(ov.querySelector('.kbusy'))return true;if(d){leave();libView()}else if(ov.querySelector('.tpl')||ov.querySelector('[data-pdel]')||ov.querySelector('.kx-top h2')?.textContent==='الأشخاص المحفوظون')libView();else close();return true};
+  if(host.openId){const e=st.docs.find(x=>x.id===host.openId);if(e){libView=()=>{d=null;close()};edit(e);return}}
   libView();
 }

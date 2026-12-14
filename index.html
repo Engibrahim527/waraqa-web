@@ -94,6 +94,25 @@ main.desk{flex:1;overflow:auto;overscroll-behavior:contain;padding:20px 16px 170
 .page{position:relative;background:#fff;box-shadow:var(--paper-shadow);direction:ltr;overflow:hidden;touch-action:pan-y;border-radius:0}
 .page-wrap.active .page{outline:1.5px solid rgba(255,255,255,.75);outline-offset:5px}
 .hint{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#8A8D8F;font-size:13px;padding:24px;direction:rtl;pointer-events:none;line-height:1.8}
+.hint-pj{pointer-events:auto;display:inline-flex;align-items:center;gap:8px;margin-top:16px;padding:10px 16px;border-radius:999px;background:var(--raised,#fff);border:1px solid var(--line);color:var(--ink,#222);font:600 13px/1 var(--kufi,inherit);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.hint-pj .i{width:18px;height:18px}
+.pj-q{width:100%;margin-top:12px;height:42px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--raised);color:inherit;font:inherit}
+.pj-chips{display:flex;gap:6px;overflow-x:auto;margin-top:12px;padding-bottom:2px}
+.pj-chips button{flex:none;padding:7px 13px;border-radius:999px;border:1px solid var(--line);font-size:13px;color:inherit;background:transparent}
+.pj-chips button.on{background:var(--clay);border-color:transparent;color:#fff}
+.pj-list{margin-top:12px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.pj{display:flex;align-items:stretch;border-bottom:1px solid var(--line)}.pj:last-child{border-bottom:0}
+.pj.cur{background:color-mix(in srgb,var(--clay) 9%,transparent)}
+.pj-main{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:10px 12px;text-align:right;color:inherit;background:transparent}
+.pj-th{flex:none;width:46px;height:46px;border-radius:10px;overflow:hidden;display:grid;place-items:center;background:var(--raised);border:1px solid var(--line)}
+.pj-th img{width:100%;height:100%;object-fit:cover}.pj-th .i{width:22px;height:22px;opacity:.75}
+.pj-main .tx{min-width:0;display:flex;flex-direction:column;gap:2px}
+.pj-main .tx b{font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pj-main .tx span{font-size:12px;opacity:.72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pj-main .tx .pj-t{opacity:.55;font-size:11.5px}
+.pj-more{flex:none;width:46px;font-size:22px;color:inherit;background:transparent;opacity:.7}
+.pj-lab{display:block;font-size:12.5px;opacity:.7;margin-bottom:6px}
+.pj-ren{display:flex;gap:8px}.pj-ren input{flex:1;min-width:0;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--raised);color:inherit;font:inherit}
 .hint strong{display:block;font-family:var(--kufi);font-weight:600;font-size:16px;color:#55595C;margin-bottom:4px}
 .guide{position:absolute;background:#E0457B;opacity:0;pointer-events:none;z-index:30}
 .guide.v{top:0;bottom:0;width:1px;left:50%}
@@ -310,6 +329,7 @@ main.desk{flex:1;overflow:auto;overscroll-behavior:contain;padding:20px 16px 170
         <div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 11.5l1 2.4 2.5.3-1.9 1.7.6 2.5-2.2-1.3-2.2 1.3.6-2.5-1.9-1.7 2.5-.3z" fill="currentColor" stroke-width="1"/></svg></div>
         <div><h1>ورقة</h1><small id="saveStatus">طباعة المستمسكات بمقاسها الحقيقي</small></div>
       </div>
+      <button class="icon-btn" id="projBtn" aria-label="مشاريعي"></button>
       <button class="icon-btn" id="undoBtn" aria-label="تراجع" disabled></button>
       <button class="icon-btn" id="redoBtn" aria-label="إعادة" disabled></button>
       <button class="icon-btn" id="menuBtn" aria-label="القائمة"></button>
@@ -408,6 +428,7 @@ const P={
  download:'<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
  duplex:'<rect x="3" y="5" width="11" height="15" rx="1.5"/><path d="M10 5V4a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6"/>',
  link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+ folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
  wand:'<path d="m15 4 5 5L8 21l-5-5z"/><path d="M12 7l5 5M19 2v3M17.5 3.5h3M5 3v2M4 4h2"/>'
 };
 const ic=(n,cls='')=>`<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
@@ -491,16 +512,24 @@ let saveT,saveSeq=0;
 function cancelSave(){clearTimeout(saveT);saveSeq++}
 function persist(){
   if(ui.priv||!DB.db){showSaveState();return}
+  if(!curProj&&!state.els.length){showSaveState();return}
   clearTimeout(saveT);setStatus('busy','جارٍ الحفظ…');
-  const my=++saveSeq;
-  saveT=setTimeout(async()=>{
-    if(ui.priv||my!==saveSeq){showSaveState();return}
-    const ok=await DB.set('project',projectData());
-    if(ui.priv){await DB.del('project');showSaveState();return} // فُعّلت الخصوصية أثناء الكتابة
-    if(my!==saveSeq)return;
-    ok?setStatus('ok','محفوظ على هذا الجهاز'):setStatus('err','تعذّر الحفظ: صدّر المشروع من القائمة');
-  },500);
+  const my=++saveSeq;savePending=true;
+  saveT=setTimeout(()=>doSave(my),500);
 }
+let savePending=false;
+async function doSave(my){
+  savePending=false;
+  if(ui.priv||my!==saveSeq){showSaveState();return}
+  if(!curProj)curProj=uid();
+  const id=curProj,data=projectData(),meta=await sheetMeta();
+  const ok=await DB.set('p:'+id,data);
+  if(ok){await touchProj({id,type:'sheet',...meta});DB.set('curOpen',{id,t:Date.now()})}
+  if(ui.priv){await DB.del('p:'+id);await dropProj(id);showSaveState();return}
+  if(my!==saveSeq)return;
+  ok?setStatus('ok','محفوظ في «مشاريعي»: '+projTitle(id)):setStatus('err','تعذّر الحفظ: صدّر المشروع من القائمة');
+}
+async function flushSave(){if(savePending){clearTimeout(saveT);await doSave(saveSeq)}}
 function projectData(){const used=new Set(state.els.map(e=>e.img).filter(Boolean));const imgs={};
   used.forEach(id=>{const m=images.get(id);if(m)imgs[id]={src:m.src,orig:m.orig,params:m.params,w:m.w,h:m.h,studio:m.studio||null,mark:m.mark||null}});
   return {app:'waraqa',v:2,state,images:imgs,active}}
@@ -554,7 +583,7 @@ function render(){
     const SA=area(true);
     pg.innerHTML=`<div class="safe" style="left:${SA.x0*S}px;top:${SA.y0*S}px;width:${SA.w*S}px;height:${SA.h*S}px"></div><div class="guide v"></div><div class="guide h"></div>`;
     const list=elsOn(pid);
-    if(!state.els.length&&i===0) pg.insertAdjacentHTML('beforeend',`<div class="hint"><div><strong>ورقتك جاهزة</strong>اضغط «إضافة» واختر المستمسك،<br>وسيُرشدك التطبيق خطوة بخطوة حتى الطباعة</div></div>`);
+    if(!state.els.length&&i===0){pg.insertAdjacentHTML('beforeend',`<div class="hint"><div><strong>ورقتك جاهزة</strong>اضغط «إضافة» واختر المستمسك،<br>وسيُرشدك التطبيق خطوة بخطوة حتى الطباعة${projCount?`<button class="hint-pj" data-act="projs">${ic('folder')}مشاريعي المحفوظة (${toArD(projCount)})</button>`:''}</div></div>`);const hb=pg.querySelector('[data-act="projs"]');if(hb)hb.onclick=ev=>{ev.stopPropagation();projectsSheet()}}
     list.forEach(e=>pg.appendChild(elNode(e,flagged.has(e.id))));
     pg.addEventListener('pointerdown',ev=>{if(ev.target===pg||ev.target.classList.contains('hint')||ev.target.classList.contains('safe')){setActive(i);select(null)}});
     w.querySelector('[data-act="clear"]').onclick=()=>{if(!list.length)return;const ids=new Set(list.map(e=>e.id));state.els.forEach(e=>{if(e.link&&ids.has(e.link))e.link=null});state.els=state.els.filter(e=>!ids.has(e.id));sel=null;commit();render();toast('أُفرغ '+pageName(i))};
@@ -723,7 +752,7 @@ function addPageAct(){
   commit();render();setTimeout(()=>scrollToPage(active),30);
 }
 function initChrome(){
-  $('#undoBtn').innerHTML=ic('undo');$('#redoBtn').innerHTML=ic('redo');$('#menuBtn').innerHTML=ic('menu');
+  $('#undoBtn').innerHTML=ic('undo');$('#redoBtn').innerHTML=ic('redo');$('#menuBtn').innerHTML=ic('menu');$('#projBtn').innerHTML=ic('folder');
   $('#tplChip').innerHTML=ic('tpl')+'القوالب';$('#photoChip').innerHTML=ic('user')+'صورة شخصية';$('#pageChip').innerHTML=ic('pageplus')+'صفحة';
   $('#addPageBtn').innerHTML=ic('plus')+'إضافة ورقة';
   $('#fab').innerHTML=ic('plus')+'إضافة';
@@ -734,7 +763,7 @@ function initChrome(){
   $('#pageChip').onclick=addPageAct;$('#addPageBtn').onclick=addPageAct;
   $('#fab').onclick=addSheet;
   $('#printBtn').onclick=()=>printSheet();$('#pdfBtn').onclick=()=>printSheet();
-  $('#menuBtn').onclick=menuSheet;
+  $('#menuBtn').onclick=menuSheet;$('#projBtn').onclick=()=>projectsSheet();
   $('#scrim').onclick=closeSheet;$('#sheetClose').onclick=closeSheet;
   document.addEventListener('keydown',ev=>{
     if(ev.target.matches('input'))return;
@@ -928,27 +957,27 @@ function menuSheet(){
     <button class="row" id="mCal"><span class="ic">${ic('ruler')}</span><span class="tx"><b>معايرة الطابعة</b><span>${c.done?`مُعايَرة: أفقي ${(c.x*100).toFixed(1)}%، عمودي ${(c.y*100).toFixed(1)}%`:'لم تُعاير بعد. اطبع خطاً بطول 100 مم وقِسه'}</span></span></button></div>
    <div class="group-t">المشروع</div><div class="list">
     <button class="row" id="mExp"><span class="ic">${ic('download')}</span><span class="tx"><b>تصدير المشروع</b><span>ملف تكمل منه التعديل لاحقاً على أي جهاز</span></span></button>
-    <button class="row" id="mImp"><span class="ic">${ic('upload')}</span><span class="tx"><b>استيراد مشروع</b><span>يستبدل المشروع الحالي</span></span></button></div>
+    <button class="row" id="mImp"><span class="ic">${ic('upload')}</span><span class="tx"><b>استيراد مشروع</b><span>يُفتح كمشروع جديد في «مشاريعي»</span></span></button></div>
    <div class="group-t">الخصوصية</div>
    <div class="toggle${ui.priv?' on':''}" id="mPriv"><div class="tx"><b>جلسة خاصة</b><span>لا يُحفظ أي مستمسك على هذا الجهاز، وتُمسح الصور عند إغلاق الصفحة</span></div><div class="sw"></div></div>
-   <div class="list"><button class="row" id="mWipe"><span class="ic" style="background:#F6DCD5;color:#B9432B">${ic('shield')}</span><span class="tx"><b>مسح كل الصور وبدء مشروع جديد</b><span>يحذف الصور من الصفحة والذاكرة وسجل التراجع ومن الجهاز</span></span></button></div>
+   <div class="list"><button class="row" id="mWipe"><span class="ic" style="background:#F6DCD5;color:#B9432B">${ic('shield')}</span><span class="tx"><b>حذف هذا المشروع وبدء مشروع جديد</b><span>يحذف صوره من الصفحة والذاكرة وسجل التراجع ومن «مشاريعي»</span></span></button></div>
    <div class="group-t">المظهر</div><div class="seg"><button data-t="system" class="${th==='system'?'on':''}">تلقائي</button><button data-t="light" class="${th==='light'?'on':''}">فاتح</button><button data-t="dark" class="${th==='dark'?'on':''}">داكن</button></div>
    <p class="note">المعالجة كلها داخل جهازك، ولا تُرسل الصور إلى أي خادم.</p>${aboutHtml()}`,b=>{
     b.querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{ui.theme=x.dataset.t;applyTheme();saveSettings();menuSheet()});
     $('#mCal').onclick=calibSheet;$('#mExp').onclick=exportProject;$('#mImp').onclick=()=>{$('#projInput').value='';$('#projInput').click()};
     $('#mPriv').onclick=async()=>{ui.priv=!ui.priv;
-      if(ui.priv){cancelSave();await saveSettings();const ok=await DB.del('project');const left=await DB.get('project');
-        toast(DB.db&&ok&&!left?'جلسة خاصة: حُذفت النسخة المحفوظة ولن يُحفظ شيء':'تعذّر حذف النسخة المحفوظة من الجهاز. امسح بيانات الموقع من إعدادات المتصفح',4000)}
+      if(ui.priv){cancelSave();await saveSettings();let ok=true;if(curProj){ok=await DB.del('p:'+curProj);await dropProj(curProj);curProj=null}
+        toast(DB.db&&ok?'جلسة خاصة: حُذفت نسخة هذا المشروع ولن يُحفظ شيء':'تعذّر حذف النسخة المحفوظة من الجهاز. امسح بيانات الموقع من إعدادات المتصفح',4000)}
       else{await saveSettings();toast('عاد الحفظ التلقائي');persist()}
       showSaveState();menuSheet()};
     $('#mWipe').onclick=wipe;const rr=$('#mRetry');if(rr)rr.onclick=()=>{closeSheet();toast('جارٍ الاتصال بالموقع…');window.AndroidBridge.retryRemote()};
   });
 }
 async function wipe(){
-  if(!confirm('سيُحذف كل ما على الصفحات وكل الصور نهائياً، ولا يمكن التراجع. متابعة؟'))return;
+  if(!confirm('سيُحذف هذا المشروع وكل صوره نهائياً، ولا يمكن التراجع. متابعة؟'))return;
   cancelSave();
   state=freshState(state.paper,state.land,state.mode);images=new Map();past=[];future=[];cur=JSON.stringify(state);sel=null;active=0;
-  $('#printRoot').innerHTML='';await DB.del('project');updUndo();render();closeSheet();showSaveState();if(!ui.priv&&DB.db)setStatus('ok','مشروع جديد، حُذفت البيانات السابقة');toast('مُسحت كل الصور');
+  $('#printRoot').innerHTML='';if(curProj){await DB.del('p:'+curProj);await dropProj(curProj);curProj=null}DB.del('curOpen');updUndo();render();closeSheet();showSaveState();if(!ui.priv&&DB.db)setStatus('ok','مشروع جديد، حُذف المشروع السابق');toast('مُسحت كل الصور');
 }
 function applyTheme(){if(ui.theme==='system')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',ui.theme)}
 
@@ -968,8 +997,7 @@ async function exportProject(){
 $('#projInput').addEventListener('change',async ev=>{
   const f=ev.target.files&&ev.target.files[0];if(!f)return;
   try{const pr=JSON.parse(await f.text());if(pr.app!=='waraqa'||!pr.state)throw 0;
-    if(state.els.length&&!confirm('سيُستبدل المشروع الحالي. متابعة؟'))return;
-    await loadProject(pr);past=[];future=[];cur=JSON.stringify(state);updUndo();persist();render();closeSheet();toast('استُورد المشروع');
+    await flushSave();curProj=null;await loadProject(pr);past=[];future=[];cur=JSON.stringify(state);updUndo();persist();render();closeSheet();toast('استُورد المشروع وأُضيف إلى «مشاريعي»');
   }catch(e){toast('هذا ليس ملف مشروع صالحاً من «ورقة»')}
 });
 
@@ -1151,11 +1179,130 @@ function drawPad(){
   window.addEventListener('resize',size);requestAnimationFrame(size);
 }
 
+/* ---------- مشاريعي: كل عمل يُحفظ تلقائياً باسم ويُفتح لاحقاً ---------- */
+let curProj=null,projIdx=[],projCount=0,projShown=false,projFilter='all',projQ='';
+const PTYPES={sheet:['مستمسكات','paper'],cv:['سيرة ذاتية','user'],cert:['شهادات','award'],exam:['امتحان','exam'],doc:['عقد أو طلب','contract']};
+const projTitle=id=>{const e=projIdx.find(x=>x.id===id);return e?e.title:''};
+const saveIdx=()=>DB.set('projects',projIdx);
+async function touchProj(o){o={...o};if(o.thumb==null)delete o.thumb;const i=projIdx.findIndex(x=>x.id===o.id);const old=i<0?null:projIdx[i];
+  const e={...(old||{auto:true,created:Date.now()}),...o,updated:Date.now()};
+  if(old&&old.auto===false)e.title=old.title,e.auto=false;
+  if(i<0)projIdx.unshift(e);else{projIdx.splice(i,1);projIdx.unshift(e)}
+  await saveIdx();projCountSet()}
+async function dropProj(id){projIdx=projIdx.filter(x=>x.id!==id);await saveIdx();projCountSet()}
+const thumbCache=new Map();
+async function thumbOf(src,img){if(!src)return null;if(thumbCache.has(src))return thumbCache.get(src);
+  try{const im=img||await loadImg(src);const k=Math.min(1,120/Math.max(im.naturalWidth||im.width,im.naturalHeight||im.height));const c=document.createElement('canvas');
+    c.width=Math.max(1,Math.round((im.naturalWidth||im.width)*k));c.height=Math.max(1,Math.round((im.naturalHeight||im.height)*k));const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
+    const t=c.toDataURL('image/jpeg',.72);thumbCache.set(src,t);return t}catch(e){return null}}
+const labClean=l=>String(l||'').replace(/\s*[(–-]\s*(?:الوجه\s*)?(?:الأمامي|الخلفي|أمامي|خلفي)\)?\s*$/,'').trim();
+async function sheetMeta(){const ims=state.els.filter(e=>e.type==='image');
+  const labs=[...new Set(ims.map(e=>labClean(e.label)).filter(Boolean))];
+  let title=labs.slice(0,3).join(' + ')+(labs.length>3?' …':'');if(!title){const ex=projIdx.find(x=>x.id===curProj);title=(ims.length?'مستندات ':'ورقة ')+new Date((ex&&ex.created)||Date.now()).toLocaleDateString('ar-IQ',{day:'numeric',month:'long'})}
+  const f=ims[0]&&images.get(ims[0].img);let thumb=ims.length?null:'';if(f&&f.src)thumb=await thumbOf(f.src,f.img);
+  return {title,n:ims.length,pages:state.pages.length,thumb}}
+const cvTitle=v=>String(v.name||'').trim()?('سيرة '+String(v.name).trim()):'سيرة ذاتية بلا اسم';
+const certCount=v=>String(v.names||'').split(/\n/).map(x=>x.trim()).filter(Boolean).length;
+const certTitle=v=>{const t=String(v.title||'شهادة').trim();const n=certCount(v);return t+(n===1?': '+String(v.names).trim().split(/\n/)[0].trim():'')};
+function projCountSet(){projCount=projIdx.length+(projExtra.exam||0)+(projExtra.doc||0)}
+const projExtra={exam:0,doc:0};
+async function extraItems(){if(ui.priv&&!DB.db)return [];const out=[];
+  const ex=(await DB.get('exams'))||[];if(Array.isArray(ex))ex.forEach(e=>out.push({id:e.id,type:'exam',title:e.pname||((e.subject||'امتحان بلا عنوان')+(e.grade?' – '+e.grade:'')),updated:e.updated||0,n:(e.qs||[]).length,sub:e.examType||''}));
+  const ct=(await DB.get('contracts'))||{};(ct.docs||[]).forEach(e=>{const names=Object.values(e.p||{}).map(p=>p&&p.name).filter(Boolean).join(' / ');out.push({id:e.id,type:'doc',title:e.pname||e.ltitle||'مستند',updated:e.updated||0,sub:names})});
+  projExtra.exam=out.filter(x=>x.type==='exam').length;projExtra.doc=out.filter(x=>x.type==='doc').length;projCountSet();return out}
+function ago(t){if(!t)return '';const d=Date.now()-t,m=Math.round(d/6e4);if(m<1)return 'الآن';if(m<60)return 'قبل '+toArD(m)+(m<=10&&m>2?' دقائق':' دقيقة');
+  const dt=new Date(t),now=new Date();const hm=dt.toLocaleTimeString('ar-IQ',{hour:'numeric',minute:'2-digit'});
+  if(dt.toDateString()===now.toDateString())return 'اليوم '+hm;const y=new Date(now);y.setDate(y.getDate()-1);if(dt.toDateString()===y.toDateString())return 'أمس '+hm;
+  return dt.toLocaleDateString('ar-IQ',{day:'numeric',month:'long',year:dt.getFullYear()===now.getFullYear()?undefined:'numeric'})}
+const toArD=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
+const cnt=(n,one,two,few,many)=>n===1?one:n===2?two:toArD(n)+' '+(n<=10?few:many);
+function projSub(e){const t=PTYPES[e.type][0],n=e.n||0;
+  if(e.type==='sheet')return t+(n?'، '+cnt(n,'صورة واحدة','صورتان','صور','صورة'):'');
+  if(e.type==='cert')return t+(n?'، '+cnt(n,'اسم واحد','اسمان','أسماء','اسماً'):'');
+  if(e.type==='exam')return t+(e.sub?'، '+e.sub:'')+(n?'، '+cnt(n,'سؤال واحد','سؤالان','أسئلة','سؤالاً'):'');
+  if(e.type==='doc')return e.sub||t;return t}
+async function projectsSheet(){projShown=true;
+  const all=[...projIdx,...await extraItems()].sort((a,b)=>(b.updated||0)-(a.updated||0));
+  const has=k=>all.some(e=>e.type===k);
+  const list=all.filter(e=>(projFilter==='all'||e.type===projFilter)&&(!projQ||(e.title+' '+(e.sub||'')).toLowerCase().includes(projQ.toLowerCase())));
+  const esc=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const chips=['all',...Object.keys(PTYPES).filter(has)];
+  openSheet('مشاريعي',ui.priv?'الجلسة الخاصة مفعّلة: لا يُحفظ عمل جديد':'كل ما تعمله يُحفظ تلقائياً على هذا الجهاز',`
+    <button class="btn primary wide" id="pjNew" style="width:100%;height:46px">${ic('plus')}مشروع جديد</button>
+    ${all.length>6?`<input id="pjQ" class="pj-q" placeholder="بحث بالاسم" value="${esc(projQ)}">`:''}
+    ${chips.length>2?`<div class="pj-chips">${chips.map(k=>`<button data-f="${k}" class="${projFilter===k?'on':''}">${k==='all'?'الكل':PTYPES[k][0]}</button>`).join('')}</div>`:''}
+    <div class="pj-list">${list.length?list.map(e=>`<div class="pj${e.type==='sheet'&&e.id===curProj?' cur':''}"><button class="pj-main" data-open="${e.type}:${e.id}"><span class="pj-th">${e.thumb?`<img src="${e.thumb}" alt="">`:ic(PTYPES[e.type][1])}</span><span class="tx"><b>${esc(e.title)}</b><span>${esc(projSub(e))}</span><span class="pj-t">${e.type==='sheet'&&e.id===curProj?'مفتوح الآن، ':''}${ago(e.updated)}</span></span></button><button class="pj-more" data-more="${e.type}:${e.id}" aria-label="خيارات">⋯</button></div>`).join('')
+      :`<p class="note" style="text-align:center;margin:26px 0">${all.length?'لا نتائج':'لا توجد مشاريع بعد.<br>أي عمل تبدؤه (مستمسكات، سيرة، شهادة، امتحان، عقد) سيظهر هنا تلقائياً باسمه.'}</p>`}</div>`,b=>{
+    $('#pjNew').onclick=newProjectSheet;
+    const q=$('#pjQ');if(q)q.oninput=()=>{projQ=q.value;const p=q.selectionStart;projectsSheet().then(()=>{const n=$('#pjQ');if(n){n.focus();n.selectionStart=n.selectionEnd=p}})};
+    b.querySelectorAll('[data-f]').forEach(x=>x.onclick=()=>{projFilter=x.dataset.f;projectsSheet()});
+    b.querySelectorAll('[data-open]').forEach(x=>x.onclick=()=>{const [t,id]=x.dataset.open.split(':');openProj(t,id)});
+    b.querySelectorAll('[data-more]').forEach(x=>x.onclick=()=>{const [t,id]=x.dataset.more.split(':');projActions(all.find(e=>e.id===id&&e.type===t))});
+  });
+}
+function projRefresh(){projCountSet();if(projShown&&$('#sheet').classList.contains('show')&&$('#sheetTitle').textContent==='مشاريعي')projectsSheet();else extraItems().then(()=>{if(!state.els.length)render()})}
+function newProjectSheet(){projShown=false;
+  openSheet('مشروع جديد','اختر نوع العمل، وسيُحفظ تلقائياً في «مشاريعي»',`<div class="list">
+    <button class="row" data-n="sheet"><span class="ic">${ic('paper')}</span><span class="tx"><b>ورقة مستمسكات</b><span>هوية، جواز، بطاقة سكن، شهادات… بمقاسها الحقيقي</span></span></button>
+    <button class="row" data-n="cv"><span class="ic">${ic('user')}</span><span class="tx"><b>سيرة ذاتية</b><span>عربية أو إنكليزية بقوالب عالمية</span></span></button>
+    <button class="row" data-n="cert"><span class="ic">${ic('award')}</span><span class="tx"><b>شهادات تقدير</b><span>شهادة لكل اسم من قائمتك</span></span></button>
+    <button class="row" data-n="doc"><span class="ic">${ic('contract')}</span><span class="tx"><b>عقد أو طلب أو عريضة</b><span>إيجار، بيع، وصولات، طلبات رسمية</span></span></button>
+    <button class="row" data-n="exam"><span class="ic">${ic('exam')}</span><span class="tx"><b>ورقة أسئلة</b><span>امتحان بالترويسة العراقية</span></span></button></div>`,b=>{
+    b.querySelectorAll('[data-n]').forEach(x=>x.onclick=async()=>{closeSheet();const t=x.dataset.n;
+      if(t==='sheet'){await newSheet();toast('ورقة جديدة، اضغط «إضافة» لتبدأ')}else if(t==='cv')openCvBuilder();else if(t==='cert')openCertBuilder();else if(t==='exam')openExamBuilder();else openContractsBuilder()})});
+}
+function resetHistory(){past=[];future=[];cur=JSON.stringify(state);sel=null;updUndo()}
+async function newSheet(){await flushSave();cancelSave();
+  if(curProj&&!state.els.length){await DB.del('p:'+curProj);await dropProj(curProj)}
+  curProj=null;DB.del('curOpen');state=freshState(state.paper,state.land,state.mode);images=new Map();active=0;resetHistory();render();
+  if(!ui.priv&&DB.db)setStatus('ok','مشروع جديد، يُحفظ تلقائياً عند أول إضافة');else showSaveState()}
+async function openSheetProj(id,quiet){if(id===curProj){closeSheet();return}
+  await flushSave();cancelSave();const pr=await DB.get('p:'+id);if(!pr||!pr.state){toast('تعذّر فتح المشروع');return}
+  if(curProj&&!state.els.length){await DB.del('p:'+curProj);await dropProj(curProj)}
+  try{await loadProject(pr)}catch(e){toast('تعذّر فتح المشروع');return}
+  curProj=id;resetHistory();render();closeSheet();DB.set('curOpen',{id,t:Date.now()});
+  setStatus('ok','محفوظ في «مشاريعي»: '+projTitle(id));if(!quiet)toast('فُتح «'+projTitle(id)+'»')}
+function openProj(t,id){projShown=false;if(t==='sheet')return openSheetProj(id);closeSheet();
+  if(t==='cv')openCvBuilder(id);else if(t==='cert')openCertBuilder(id);else if(t==='exam')openExamBuilder(id);else if(t==='doc')openContractsBuilder(id)}
+async function storeEdit(t,fn){if(t==='exam'){let l=(await DB.get('exams'))||[];l=fn(l)||l;await DB.set('exams',l)}else{const c=(await DB.get('contracts'))||{docs:[],people:[]};c.docs=fn(c.docs||[])||c.docs;await DB.set('contracts',c)}}
+function projActions(e){if(!e)return;projShown=false;const esc=x=>String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  openSheet(e.title,projSub(e),`<label class="pj-lab">اسم المشروع</label><div class="pj-ren"><input id="pjName" value="${esc(e.title)}" maxlength="80"><button class="btn primary" id="pjSave">حفظ الاسم</button></div>
+    <div class="list" style="margin-top:14px">
+    <button class="row" id="pjOpen"><span class="ic">${ic('chev')}</span><span class="tx"><b>فتح</b></span></button>
+    <button class="row" id="pjDup"><span class="ic">${ic('copy')}</span><span class="tx"><b>نسخة مكررة</b><span>لتعديلها دون المساس بالأصل</span></span></button>
+    <button class="row" id="pjDel"><span class="ic" style="background:#F6DCD5;color:#B9432B">${ic('trash')}</span><span class="tx"><b>حذف</b><span>يُحذف نهائياً من هذا الجهاز</span></span></button></div>`,()=>{
+    $('#pjOpen').onclick=()=>openProj(e.type,e.id);
+    $('#pjSave').onclick=async()=>{const n=$('#pjName').value.trim();if(!n){toast('اكتب اسماً');return}
+      if(e.type==='exam'||e.type==='doc')await storeEdit(e.type,l=>{const x=l.find(y=>y.id===e.id);if(x)x.pname=n});
+      else{const x=projIdx.find(y=>y.id===e.id);if(x){x.title=n;x.auto=false;await saveIdx()}if(e.id===curProj)setStatus('ok','محفوظ في «مشاريعي»: '+n)}
+      toast('تغيّر الاسم');projectsSheet()};
+    $('#pjDup').onclick=async()=>{const nid=uid();
+      if(e.type==='exam'||e.type==='doc')await storeEdit(e.type,l=>{const x=l.find(y=>y.id===e.id);if(x){const c=JSON.parse(JSON.stringify(x));c.id=nid;c.updated=Date.now();c.pname=e.title+' (نسخة)';l.unshift(c)}});
+      else{if(e.id===curProj)await flushSave();const d=await DB.get('p:'+e.id);if(!d){toast('تعذّر النسخ');return}await DB.set('p:'+nid,d);const x=projIdx.find(y=>y.id===e.id);await touchProj({...x,id:nid,title:e.title+' (نسخة)',auto:false,created:Date.now()});const y=projIdx.find(z=>z.id===nid);if(y){y.title=e.title+' (نسخة)';y.auto=false;await saveIdx()}}
+      toast('أُنشئت نسخة');projectsSheet()};
+    $('#pjDel').onclick=async()=>{if(!confirm('حذف «'+e.title+'» نهائياً؟'))return;
+      if(e.type==='exam'||e.type==='doc')await storeEdit(e.type,l=>l.filter(y=>y.id!==e.id));
+      else{if(e.id===curProj){cancelSave();curProj=null;state=freshState(state.paper,state.land,state.mode);images=new Map();active=0;resetHistory();render();showSaveState();DB.del('curOpen')}await DB.del('p:'+e.id);await dropProj(e.id)}
+      toast('حُذف');projectsSheet()};
+  });
+}
+/* نقل البيانات القديمة (مشروع واحد + سيرة + شهادة) إلى «مشاريعي» مرة واحدة */
+async function migrateProjects(){if(await DB.get('projMig'))return 0;let n=0;
+  const pr=await DB.get('project');
+  if(pr&&pr.state&&(pr.state.els||[]).some(e=>e.type==='image')){const id=uid();if(await DB.set('p:'+id,pr)){
+    const labs=[...new Set(pr.state.els.filter(e=>e.type==='image').map(e=>labClean(e.label)).filter(Boolean))];
+    const f=pr.state.els.find(e=>e.type==='image');const im=f&&pr.images&&pr.images[f.img];
+    projIdx.push({id,type:'sheet',title:labs.slice(0,3).join(' + ')||'صور ومستندات',auto:true,n:pr.state.els.filter(e=>e.type==='image').length,thumb:im?await thumbOf(im.src):null,created:Date.now(),updated:Date.now()-1000});n++}}
+  const cv=await DB.get('cv');if(cv&&(String(cv.name||'').trim()||(cv.exp||[]).length||(cv.edu||[]).length)){const id=uid();if(await DB.set('p:'+id,cv)){projIdx.push({id,type:'cv',title:cvTitle(cv),auto:true,thumb:cv.photo?await thumbOf(cv.photo):null,created:Date.now(),updated:Date.now()-2000});n++}}
+  const ce=await DB.get('cert');if(ce&&(certCount(ce)||ce.logo)){const id=uid();if(await DB.set('p:'+id,ce)){projIdx.push({id,type:'cert',title:certTitle(ce),auto:true,n:certCount(ce),created:Date.now(),updated:Date.now()-3000});n++}}
+  if(await saveIdx()){await DB.set('projMig',1);await DB.del('project');await DB.del('cv');await DB.del('cert')}
+  return n}
+
 /* ---------- السيرة الذاتية (وحدة منفصلة تُحمَّل عند الطلب) ---------- */
 let cvMem=null,certMem=null,examMem=null,docMem=null;
-async function openContractsBuilder(){
+async function openContractsBuilder(openId){
   let mod;try{mod=await import('./contracts/contracts.js?v='+encodeURIComponent(APP_VERSION))}catch(e){toast('تعذّر فتح العقود والعرائض، تحقق من الاتصال');return}
-  mod.openContracts({
+  mod.openContracts({openId,onClose:projRefresh,
     load:async()=>ui.priv?docMem:await DB.get('contracts'),
     save:async v=>{if(ui.priv){docMem=v;return}await DB.set('contracts',JSON.parse(JSON.stringify(v)))},
     marks:async()=>ui.priv?memMarks:await marksLoad(),
@@ -1165,9 +1312,9 @@ async function openContractsBuilder(){
     pickImage:cb=>pickFile(false,f=>{const r=new FileReader();r.onload=()=>cb(String(r.result));r.readAsDataURL(f)})
   });
 }
-async function openExamBuilder(){
+async function openExamBuilder(openId){
   let mod;try{mod=await import('./exam/exam.js?v='+encodeURIComponent(APP_VERSION))}catch(e){toast('تعذّر فتح صانع الامتحانات، تحقق من الاتصال');return}
-  mod.openExam({
+  mod.openExam({openId,onClose:projRefresh,
     load:async()=>ui.priv?examMem:await DB.get('exams'),
     save:async v=>{if(ui.priv){examMem=v;return}await DB.set('exams',JSON.parse(JSON.stringify(v)))},
     icon:n=>ic(n),toast,saveFile:async(name,blob)=>{const r=await saveFile(name,blob);if(r==='saved')toast('حُفظت ورقة الأسئلة PDF')},
@@ -1176,11 +1323,12 @@ async function openExamBuilder(){
     pickImage:cb=>pickFile(false,f=>{const r=new FileReader();r.onload=()=>cb(String(r.result));r.readAsDataURL(f)})
   });
 }
-async function openCertBuilder(){
+async function openCertBuilder(id){
   let mod;try{mod=await import('./cert/cert.js?v='+encodeURIComponent(APP_VERSION))}catch(e){toast('تعذّر فتح الشهادات، تحقق من الاتصال');return}
-  mod.openCert({
-    load:async()=>ui.priv?certMem:await DB.get('cert'),
-    save:async v=>{if(ui.priv){certMem=v;return}await DB.set('cert',JSON.parse(JSON.stringify(v)))},
+  const pid=id||uid();
+  mod.openCert({onClose:projRefresh,
+    load:async()=>ui.priv?certMem:(id?await DB.get('p:'+id):null),
+    save:async v=>{if(ui.priv){certMem=v;return}if(await DB.set('p:'+pid,JSON.parse(JSON.stringify(v))))await touchProj({id:pid,type:'cert',title:certTitle(v),n:certCount(v)})},
     marks:async()=>ui.priv?memMarks:await marksLoad(),
     icon:n=>ic(n),toast,saveFile:async(name,blob)=>{const r=await saveFile(name,blob);if(r==='saved')toast(name.endsWith('.pdf')?'حُفظت الشهادات PDF':'حُفظت الصورة')},
     printPdf:async(blob,name,w,h)=>{if(window.AndroidBridge&&window.AndroidBridge.printPdf){window.AndroidBridge.printPdf(name,await blobB64(blob),w,h);return}
@@ -1188,11 +1336,12 @@ async function openCertBuilder(){
     pickImage:cb=>pickFile(false,f=>{const r=new FileReader();r.onload=()=>cb(String(r.result));r.readAsDataURL(f)})
   });
 }
-async function openCvBuilder(){
+async function openCvBuilder(id){
   let mod;try{mod=await import('./cv/cv.js?v='+encodeURIComponent(APP_VERSION))}catch(e){toast('تعذّر فتح السيرة الذاتية، تحقق من الاتصال');return}
-  mod.openCV({
-    load:async()=>ui.priv?cvMem:await DB.get('cv'),
-    save:async v=>{if(ui.priv){cvMem=v;return}await DB.set('cv',JSON.parse(JSON.stringify(v)))},
+  const pid=id||uid();
+  mod.openCV({onClose:projRefresh,
+    load:async()=>ui.priv?cvMem:(id?await DB.get('p:'+id):null),
+    save:async v=>{if(ui.priv){cvMem=v;return}if(await DB.set('p:'+pid,JSON.parse(JSON.stringify(v))))await touchProj({id:pid,type:'cv',title:cvTitle(v),thumb:v.photo?await thumbOf(v.photo):null})},
     icon:n=>ic(n),toast,saveFile:async(name,blob)=>{const r=await saveFile(name,blob);if(r==='saved')toast('حُفظت السيرة الذاتية PDF')},
     printPdf:async(blob,name,w,h)=>{if(window.AndroidBridge&&window.AndroidBridge.printPdf){window.AndroidBridge.printPdf(name,await blobB64(blob),w,h);return}
       const u=URL.createObjectURL(blob);const win=window.open(u,'_blank');if(!win){await saveFile(name,blob);toast('احفظ الملف ثم اطبعه')}},
@@ -1804,7 +1953,7 @@ function calibSheet(){
 /* ---------- Boot ---------- */
 /* ---------- التحديث التلقائي ----------
    عند فتح التطبيق أو الرجوع إليه نتحقق من رقم الإصدار المنشور؛ إن تغيّر نعيد التحميل (العمل محفوظ تلقائياً). */
-const APP_VERSION='2026.12.09-0700';
+const APP_VERSION='2026.12.14-1500';
 let lastVerCheck=0;
 function aboutHtml(){
   const ver=APP_VERSION.startsWith('__')?'':APP_VERSION;let src='',app='',why='',bundled=false;
@@ -1877,15 +2026,19 @@ async function boot(){
   applyTheme();
   customTpl=(await DB.get('customTpl'))||[];
   customSpecs=(await DB.get('customSpecs'))||[];
-  if(!ui.priv){const pr=await DB.get('project');if(pr&&pr.state){try{await loadProject(pr)}catch(e){state=freshState('A4',false,'long')}}}
+  let moved=0;
+  if(ok){projIdx=(await DB.get('projects'))||[];if(!Array.isArray(projIdx))projIdx=[];if(!ui.priv){try{moved=await migrateProjects()}catch(e){console.error(e)}}try{await extraItems()}catch(e){}projCountSet()}
+  // يبدأ التطبيق فارغاً؛ إلا إذا أُعيد تشغيله فجأة أثناء العمل (مثلاً بعد الكاميرا) فيُكمل المشروع نفسه
+  if(ok&&!ui.priv){const co=await DB.get('curOpen');if(co&&co.id&&Date.now()-co.t<20*60e3&&projIdx.some(x=>x.id===co.id)){const pr=await DB.get('p:'+co.id);if(pr&&pr.state){try{await loadProject(pr);curProj=co.id}catch(e){state=freshState('A4',false,'long')}}}}
   cur=JSON.stringify(state);updUndo();render();
-  if(ui.priv)showSaveState();else if(!ok)showSaveState();else if(state.els.length)setStatus('ok','محفوظ على هذا الجهاز');
+  if(ui.priv||!ok)showSaveState();else if(curProj)setStatus('ok','محفوظ في «مشاريعي»: '+projTitle(curProj));else setStatus('ok',projCount?'مشروع جديد، وأعمالك السابقة في «مشاريعي»':'كل ما تعمله يُحفظ تلقائياً');
+  if(moved)setTimeout(()=>toast('نُقل عملك السابق إلى «مشاريعي» 📁',3500),800);
 }
 // زر الرجوع في تطبيق أندرويد: يغلق أعلى نافذة مفتوحة أولاً
 window.__androidBack=()=>{if($('#sheet').classList.contains('show')&&document.querySelector('.cv')){closeSheet();return true}{const pd=document.querySelector('.pad');if(pd){pd.querySelector('[data-x="close"]').click();return true}}{const cv=document.querySelector('.cv');if(cv){cv.querySelector('[data-x="close"]').click();return true}}{const kx=document.querySelector('.kx');if(kx&&kx.backHandler){kx.backHandler();return true}}{const ex=document.querySelector('.ex');if(ex&&ex.backHandler){ex.backHandler();return true}}{const ct=document.querySelector('.ct');if(ct){const bz=ct.querySelector('.busy');if(bz)return true;ct.querySelector('[data-x="close"]').click();return true}}const st=document.querySelector('.st');if(st){const o=st.querySelector('.st-out.show');if(o){o.classList.remove('show');return true}st.querySelector('[data-a="close"]').click();return true}
   if($('#editor').classList.contains('show')){$('#edBack').click();return true}
   if($('#sheet').classList.contains('show')){closeSheet();return true}
-  if(sel){select(null);return true}return false};
+  if(sel){select(null);return true}flushSave().then(()=>DB.del('curOpen'));return false};
 boot();
 })();
 </script>

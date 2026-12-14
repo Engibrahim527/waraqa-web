@@ -63,9 +63,9 @@ export async function openCV(host){
   const ov=document.createElement('div');ov.className='cv';document.body.appendChild(ov);
   const loadPhoto=async()=>{photoImg=null;if(cv.photo){photoImg=await new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=cv.photo})}};
   await loadPhoto();
-  const save=()=>{clearTimeout(saveT);saveT=setTimeout(()=>host.save(cv),400)};
+  let dirty=false;const save=()=>{dirty=true;clearTimeout(saveT);saveT=setTimeout(()=>host.save(cv),400)};
   const L=()=>layout(cv,photoImg?{}:null);
-  const close=()=>{host.save(cv);ov.remove();host.onClose&&host.onClose()};
+  const close=()=>{clearTimeout(saveT);if(dirty)host.save(cv);ov.remove();host.onClose&&host.onClose()};
   host.onBack&&host.onBack(()=>{close();return true});
 
   function render(){

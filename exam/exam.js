@@ -222,6 +222,7 @@ export async function openExam(host){
   });
   host.onBack&&host.onBack(()=>{if(d){save();libView()}else close();return true});
   ov.backHandler=()=>{if(ov.querySelector('.xbusy'))return true;if(d){save();host.save(lib);libView()}else close();return true};
+  if(host.openId){const e=lib.find(x=>x.id===host.openId);if(e){libView=()=>{d=null;close()};edit(e);return}}
   libView();
 }
 
