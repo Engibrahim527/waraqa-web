@@ -100,7 +100,7 @@ export async function openExam(host){
 
   /* ---- المحرر ---- */
   function shell(){ov.innerHTML=`<div class="ex-top"><button class="icon-btn" data-x="lib" aria-label="رجوع">${host.icon('back')}</button><h2>${esc(d.subject||'امتحان جديد')}</h2>
-      <button class="btn ghost" data-x="savenow" title="حفظ في مشاريعي">${host.icon('check')}حفظ</button><button class="btn ghost" data-x="print" aria-label="طباعة" title="طباعة">${host.icon('printer')}</button><button class="btn primary" data-x="pdf">${host.icon('pdf')}PDF</button></div>
+      <button class="btn ghost" data-x="savenow" title="حفظ في المشاريع المحفوظة">${host.icon('check')}حفظ</button><button class="btn ghost" data-x="print" aria-label="طباعة" title="طباعة">${host.icon('printer')}</button><button class="btn primary" data-x="pdf">${host.icon('pdf')}PDF</button></div>
       <div class="ex-tabs">${[['head','الترويسة'],['qs','الأسئلة'],['prev','المعاينة']].map(([k,t])=>`<button data-t="${k}" class="${tab===k?'on':''}">${t}</button>`).join('')}</div>
       <div class="ex-body"><div class="ex-wrap" id="exMain"></div>${tab==='qs'?`<div class="syms">${SYMS.map(s=>`<button data-sym="${s}">${s}</button>`).join('')}</div>`:''}</div>`;
     const m=ov.querySelector('#exMain');({head:headView,qs:qsView,prev:prevView})[tab](m)}
@@ -209,7 +209,7 @@ export async function openExam(host){
     if(ds.pimg){const [i,j]=gi(ds.pimg);host.pickImage(async src=>{d.qs[i].parts[j].img=await shrink(src,1600);save();keep(shell)});return}
     const x=ds.x;if(!x)return;
     if(x==='close')close();
-    if(x==='savenow'){save();clearTimeout(saveT);await host.save(lib);host.toast('حُفظ في «مشاريعي»، وتجده من زر المجلد');return}
+    if(x==='savenow'){save();clearTimeout(saveT);await host.save(lib);host.toast('حُفظ في «المشاريع المحفوظة»، وتجده من زر المجلد');return}
     if(x==='lib'){save();host.save(lib);libView()}
     if(x==='new')edit(blank());
     if(x==='sampleAr'){const e=sampleAr();lib.unshift(e);save();edit(e);host.toast('مثال جاهز، عدّل عليه أو اطّلع على المعاينة')}

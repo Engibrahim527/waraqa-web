@@ -126,7 +126,7 @@ export async function openContracts(host){
   function edit(e){d=e;tab='parties';shell()}
   function shell(){const t=T();const tabs=[['parties','الأطراف'],['details','التفاصيل'],...(t.kind!=='letter'?[['clauses','البنود']]:[]),['prev','المعاينة']];
     ov.innerHTML=`<div class="kx-top"><button class="icon-btn" data-x="lib" aria-label="رجوع">${host.icon('back')}</button><h2>${esc(t.name)}</h2>
-      <button class="btn ghost" data-x="savenow" title="حفظ في مشاريعي">${host.icon('check')}حفظ</button><button class="btn ghost" data-x="print" aria-label="طباعة">${host.icon('printer')}</button><button class="btn primary" data-x="pdf">${host.icon('pdf')}PDF</button></div>
+      <button class="btn ghost" data-x="savenow" title="حفظ في المشاريع المحفوظة">${host.icon('check')}حفظ</button><button class="btn ghost" data-x="print" aria-label="طباعة">${host.icon('printer')}</button><button class="btn primary" data-x="pdf">${host.icon('pdf')}PDF</button></div>
       <div class="kx-tabs">${tabs.map(([k,n])=>`<button data-t="${k}" class="${tab===k?'on':''}">${n}</button>`).join('')}</div>
       <div class="kx-body"><div class="kx-wrap" id="kxMain"></div></div>`;
     const m=ov.querySelector('#kxMain');({parties:partiesView,details:detailsView,clauses:clausesView,prev:prevView})[tab](m)}
@@ -206,7 +206,7 @@ export async function openContracts(host){
     if(ds.reset){delete d.ov[ds.reset];save();keep(shell);return}
     const x=ds.x;if(!x)return;
     if(x==='close')close();
-    if(x==='savenow'){keepPeople();save();clearTimeout(saveT);await host.save(st);host.toast('حُفظ في «مشاريعي»، وتجده من زر المجلد');return}
+    if(x==='savenow'){keepPeople();save();clearTimeout(saveT);await host.save(st);host.toast('حُفظ في «المشاريع المحفوظة»، وتجده من زر المجلد');return}
     if(x==='lib'){if(d)leave();libView()}
     if(x==='new')galleryView();
     if(x==='people')peopleView();

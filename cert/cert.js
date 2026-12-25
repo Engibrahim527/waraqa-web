@@ -68,7 +68,7 @@ export async function openCert(host){
 
   function shell(){const n=names().length;
     ov.innerHTML=`<div class="ct-top"><button class="icon-btn" data-x="close" aria-label="رجوع">${host.icon('back')}</button><h2>شهادات التقدير</h2>
-      <button class="btn ghost" data-x="savenow" title="حفظ في مشاريعي">${host.icon('check')}حفظ</button><button class="btn ghost" data-x="print" aria-label="طباعة" title="طباعة">${host.icon('printer')}</button><button class="btn primary" data-x="pdf">${host.icon('pdf')}PDF</button></div>
+      <button class="btn ghost" data-x="savenow" title="حفظ في المشاريع المحفوظة">${host.icon('check')}حفظ</button><button class="btn ghost" data-x="print" aria-label="طباعة" title="طباعة">${host.icon('printer')}</button><button class="btn primary" data-x="pdf">${host.icon('pdf')}PDF</button></div>
       <div class="ct-tabs">${[['tpl','القالب'],['data','البيانات'],['names','الأسماء'],['prev','المعاينة']].map(([k,t])=>`<button data-t="${k}" class="${tab===k?'on':''}">${t}${k==='names'&&n?`<span class="n">${n}</span>`:''}</button>`).join('')}</div>
       <div class="ct-body"><div class="ct-wrap" id="ctMain"></div></div>`;
     const m=ov.querySelector('#ctMain');({tpl:tplView,data:dataView,names:namesView,prev:prevView})[tab](m)}
@@ -152,7 +152,7 @@ export async function openCert(host){
     if(b.dataset.tpl){d.tpl=b.dataset.tpl;save();ov.querySelectorAll('.tp').forEach(x=>x.classList.toggle('on',x===b));host.toast('اختير «'+T().name+'»');return}
     const x=b.dataset.x;if(!x)return;
     if(x==='close')close();
-    if(x==='savenow'){dirty=true;clearTimeout(saveT);await host.save(d);host.toast('حُفظت في «مشاريعي»، وتجدها من زر المجلد');return}
+    if(x==='savenow'){dirty=true;clearTimeout(saveT);await host.save(d);host.toast('حُفظت في «المشاريع المحفوظة»، وتجدها من زر المجلد');return}
     if(x==='logo')host.pickImage(async src=>{d.logo=await shrinkPng(src);save();shell()});
     if(x==='nologo'){d.logo=null;save();shell()}
     if(x==='addsig'){d.sigs.push({name:'',role:'',mark:null});save();keep(()=>dataView(ov.querySelector('#ctMain')))}
