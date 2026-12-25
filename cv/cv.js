@@ -71,7 +71,7 @@ export async function openCV(host){
   function render(){
     const R=check(cv,L());const col=R.score>=85?'#2E7D4F':R.score>=65?'#B8860B':'#B9432B';
     ov.innerHTML=`<div class="cv-top"><button class="icon-btn" data-x="close" aria-label="رجوع">${host.icon('back')}</button><h2>السيرة الذاتية</h2>
-      <button class="btn ghost" data-x="print" aria-label="طباعة" title="طباعة">${host.icon('printer')}</button><button class="btn primary" data-x="pdf">${host.icon('pdf')}PDF</button></div>
+      <button class="btn ghost" data-x="savenow" title="حفظ في مشاريعي">${host.icon('check')}حفظ</button><button class="btn ghost" data-x="print" aria-label="طباعة" title="طباعة">${host.icon('printer')}</button><button class="btn primary" data-x="pdf">${host.icon('pdf')}PDF</button></div>
       <div class="cv-tabs"><button data-t="edit" class="${tab==='edit'?'on':''}">البيانات</button><button data-t="prev" class="${tab==='prev'?'on':''}">المعاينة</button>
       <button data-t="chk" class="${tab==='chk'?'on':''}">الفحص<span class="sc" style="background:${col}">${R.score}</span></button></div>
       <div class="cv-body"><div class="cv-wrap" id="cvMain"></div></div>`;
@@ -162,6 +162,7 @@ export async function openCV(host){
     if(b.dataset.t){tab=b.dataset.t;_render();return}
     const x=b.dataset.x;if(!x)return;
     if(x==='close')close();
+    if(x==='savenow'){dirty=true;clearTimeout(saveT);await host.save(cv);host.toast('حُفظت في «مشاريعي»، وتجدها من زر المجلد');return}
     if(x==='sample'){if(cv.name&&!confirm('سيُستبدل ما كتبته بالمثال. هل تريد المتابعة؟'))return;cv=JSON.parse(JSON.stringify({...(A()?SAMPLE_AR:{...SAMPLE,lang:'en'}),photo:cv.photo}));save();_render();host.toast('هذا مثال، استبدل البيانات ببياناتك')}
     if(x==='reset'){if(!confirm('حذف كل بيانات السيرة؟'))return;const lg=cv.lang;cv=blank();if(lg==='ar'){cv.lang='ar';cv.langs=LANGS_AR.map(o=>({...o}))}photoImg=null;save();_render()}
     if(x==='nophoto'){cv.photo=null;photoImg=null;save();render()}

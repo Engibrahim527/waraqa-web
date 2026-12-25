@@ -94,6 +94,10 @@ main.desk{flex:1;overflow:auto;overscroll-behavior:contain;padding:20px 16px 170
 .page{position:relative;background:#fff;box-shadow:var(--paper-shadow);direction:ltr;overflow:hidden;touch-action:pan-y;border-radius:0}
 .page-wrap.active .page{outline:1.5px solid rgba(255,255,255,.75);outline-offset:5px}
 .hint{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#8A8D8F;font-size:13px;padding:24px;direction:rtl;pointer-events:none;line-height:1.8}
+.save-btn{flex:none;display:inline-flex;align-items:center;gap:4px;height:34px;padding:0 11px;border-radius:999px;border:1.5px solid var(--clay);color:var(--clay);font:700 13px/1 var(--kufi);background:transparent}
+.save-btn .i{width:16px;height:16px}.save-btn.done{background:var(--clay);color:var(--clay-ink)}
+@media (max-width:360px){.save-btn{padding:0 8px}.brand .mark{display:none}}
+.ed-steps span{cursor:pointer}
 .hint-pj{pointer-events:auto;display:inline-flex;align-items:center;gap:8px;margin-top:16px;padding:10px 16px;border-radius:999px;background:var(--raised,#fff);border:1px solid var(--line);color:var(--ink,#222);font:600 13px/1 var(--kufi,inherit);box-shadow:0 2px 8px rgba(0,0,0,.08)}
 .hint-pj .i{width:18px;height:18px}
 .pj-q{width:100%;margin-top:12px;height:42px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--raised);color:inherit;font:inherit}
@@ -159,6 +163,7 @@ main.desk{flex:1;overflow:auto;overscroll-behavior:contain;padding:20px 16px 170
 .selbar button{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:46px;flex:none;padding:6px 4px 4px;border-radius:5px;font-size:11.5px;color:var(--ink-2)}
 .selbar button:hover{background:var(--chrome);color:var(--ink)}
 .selbar button.danger{color:#B23A2A}
+.selbar button.pri{color:var(--clay);font-weight:700;background:var(--clay-soft)}
 .selbar .dims{display:flex;flex-direction:column;justify-content:center;padding:0 10px;border-inline-end:1px solid var(--line);margin-inline-end:4px;min-width:70px;flex:none}
 .selbar .dims b{font-size:13px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
 @media (max-width:430px){.selbar .dims span{display:none}.selbar .dims{min-width:0;padding:0 6px}.selbar .dims b{font-size:12px}.selbar button{min-width:40px;font-size:11px;padding:6px 2px 4px}}
@@ -329,6 +334,7 @@ main.desk{flex:1;overflow:auto;overscroll-behavior:contain;padding:20px 16px 170
         <div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 11.5l1 2.4 2.5.3-1.9 1.7.6 2.5-2.2-1.3-2.2 1.3.6-2.5-1.9-1.7 2.5-.3z" fill="currentColor" stroke-width="1"/></svg></div>
         <div><h1>ورقة</h1><small id="saveStatus">طباعة المستمسكات بمقاسها الحقيقي</small></div>
       </div>
+      <button class="save-btn" id="saveBtn" aria-label="حفظ"></button>
       <button class="icon-btn" id="projBtn" aria-label="مشاريعي"></button>
       <button class="icon-btn" id="undoBtn" aria-label="تراجع" disabled></button>
       <button class="icon-btn" id="redoBtn" aria-label="إعادة" disabled></button>
@@ -665,8 +671,8 @@ function updSelbar(){
   const [bw,bh]=bbox(e);const isImg=e.type==='image';const dpi=effDpi(e);
   const sub=dpi<150?'<span style="color:#B9432B">دقة منخفضة</span>':synced(e)?'<span>مربوط بالوجه الآخر</span>':`<span>${esc(e.label||'صورة')}</span>`;
   const html=`<div class="dims"><b><bdi dir="ltr">${fmt(bw)} × ${fmt(bh)}</bdi> مم</b>${sub}</div>
+   ${isImg?`<button data-a="edit" class="pri">${ic(e.kind==='mark'?'pen':'crop')}${e.kind==='mark'?'اللون':'تحرير'}</button>`:`<button data-a="fill">${ic('camera')}تصوير</button>`}
    <button data-a="del" class="danger">${ic('trash')}حذف</button>
-   ${isImg?`<button data-a="edit">${ic(e.kind==='mark'?'pen':'crop')}${e.kind==='mark'?'اللون':'تعديل'}</button>`:`<button data-a="fill">${ic('camera')}تصوير</button>`}
    <button data-a="size">${ic('size')}المقاس</button>
    <button data-a="rot">${ic('rotate')}تدوير</button>
    <button data-a="dup">${ic('copy')}تكرار</button>
@@ -752,7 +758,7 @@ function addPageAct(){
   commit();render();setTimeout(()=>scrollToPage(active),30);
 }
 function initChrome(){
-  $('#undoBtn').innerHTML=ic('undo');$('#redoBtn').innerHTML=ic('redo');$('#menuBtn').innerHTML=ic('menu');$('#projBtn').innerHTML=ic('folder');
+  $('#undoBtn').innerHTML=ic('undo');$('#redoBtn').innerHTML=ic('redo');$('#menuBtn').innerHTML=ic('menu');$('#projBtn').innerHTML=ic('folder');$('#saveBtn').innerHTML=ic('check')+'<span>حفظ</span>';
   $('#tplChip').innerHTML=ic('tpl')+'القوالب';$('#photoChip').innerHTML=ic('user')+'صورة شخصية';$('#pageChip').innerHTML=ic('pageplus')+'صفحة';
   $('#addPageBtn').innerHTML=ic('plus')+'إضافة ورقة';
   $('#fab').innerHTML=ic('plus')+'إضافة';
@@ -763,7 +769,7 @@ function initChrome(){
   $('#pageChip').onclick=addPageAct;$('#addPageBtn').onclick=addPageAct;
   $('#fab').onclick=addSheet;
   $('#printBtn').onclick=()=>printSheet();$('#pdfBtn').onclick=()=>printSheet();
-  $('#menuBtn').onclick=menuSheet;$('#projBtn').onclick=()=>projectsSheet();
+  $('#menuBtn').onclick=menuSheet;$('#projBtn').onclick=()=>projectsSheet();$('#saveBtn').onclick=saveNow;
   $('#scrim').onclick=closeSheet;$('#sheetClose').onclick=closeSheet;
   document.addEventListener('keydown',ev=>{
     if(ev.target.matches('input'))return;
@@ -1240,6 +1246,18 @@ async function projectsSheet(){projShown=true;
     b.querySelectorAll('[data-more]').forEach(x=>x.onclick=()=>{const [t,id]=x.dataset.more.split(':');projActions(all.find(e=>e.id===id&&e.type===t))});
   });
 }
+async function saveNow(){
+  if(ui.priv){toast('الجلسة الخاصة مفعّلة فلا يُحفظ شيء. أوقفها من القائمة',3500);return}
+  if(!DB.db){toast('الحفظ غير متاح في هذا الجهاز');return}
+  if(!state.els.length&&!curProj){toast('الورقة فارغة. أضف مستمسكاً أو صورة أولاً');return}
+  clearTimeout(saveT);await doSave(++saveSeq);
+  const e=projIdx.find(x=>x.id===curProj);if(!e){toast('تعذّر الحفظ');return}
+  const bt=$('#saveBtn');bt.classList.add('done');setTimeout(()=>bt.classList.remove('done'),1600);
+  openSheet('حُفظ في «مشاريعي»','تجده لاحقاً من زر المجلد في الأعلى وتكمل التعديل عليه متى شئت',`<label class="pj-lab">اسم المشروع</label><div class="pj-ren"><input id="svName" value="${esc(e.title)}" maxlength="80"><button class="btn primary" id="svOk">${ic('check')}تم</button></div>
+    <button class="btn ghost wide" id="svList" style="width:100%;margin-top:12px">${ic('folder')}عرض مشاريعي</button>`,()=>{
+    const ok=async()=>{const n=$('#svName').value.trim();if(n&&n!==e.title){e.title=n;e.auto=false;await saveIdx();setStatus('ok','محفوظ في «مشاريعي»: '+n)}closeSheet();toast('حُفظ باسم «'+e.title+'»')};
+    $('#svOk').onclick=ok;$('#svName').onkeydown=ev=>{if(ev.key==='Enter')ok()};$('#svList').onclick=()=>projectsSheet()});
+}
 function projRefresh(){projCountSet();if(projShown&&$('#sheet').classList.contains('show')&&$('#sheetTitle').textContent==='مشاريعي')projectsSheet();else extraItems().then(()=>{if(!state.els.length)render()})}
 function newProjectSheet(){projShown=false;
   openSheet('مشروع جديد','اختر نوع العمل، وسيُحفظ تلقائياً في «مشاريعي»',`<div class="list">
@@ -1604,7 +1622,7 @@ function pushSrc(){
 /* ---------- Editor ---------- */
 const Ed={srcVer:0};
 async function openEditor(o){
-  Object.assign(Ed,{aspect:o.aspect,done:o.done,phase:'crop',filter:'scan',b:0,c:0,rot:0,quad:null,prev:null,auto:false,prevTag:null,prevArgs:null,pv:0});
+  Object.assign(Ed,{wasEdit:!!o.params,aspect:o.aspect,done:o.done,phase:'crop',filter:'scan',b:0,c:0,rot:0,quad:null,prev:null,auto:false,prevTag:null,prevArgs:null,pv:0});
   $('#edTitle').textContent=o.title||'قص الصورة';
   $('#editor').classList.add('show');busy(true,'جارٍ تحليل الصورة…');
   try{
@@ -1697,12 +1715,12 @@ async function showAdjust(){
   Ed.prev=toID(r);
   const small=document.createElement('canvas');const kk=120/Math.max(W,H);small.width=Math.max(1,Math.round(W*kk));small.height=Math.max(1,Math.round(H*kk));
   small.getContext('2d').drawImage(toCanvas(Ed.prev),0,0,small.width,small.height);const sid=small.getContext('2d').getImageData(0,0,small.width,small.height);
-  $('#edTools').innerHTML=`<div class="filters">${FILTERS.map(([k,n])=>`<button data-f="${k}" class="${k===Ed.filter?'on':''}"><canvas width="${sid.width}" height="${sid.height}"></canvas>${n}</button>`).join('')}</div>
+  $('#edTools').innerHTML=`<div class="ed-row" style="margin-bottom:8px"><button class="ed-tool" data-a="edges">${ic('crop')}تعديل الحواف</button><button class="ed-tool" data-a="rot2">${ic('rotate')}تدوير</button></div><div class="filters">${FILTERS.map(([k,n])=>`<button data-f="${k}" class="${k===Ed.filter?'on':''}"><canvas width="${sid.width}" height="${sid.height}"></canvas>${n}</button>`).join('')}</div>
    <div class="slider"><label>السطوع</label><input type="range" id="sB" min="-50" max="50" value="${Ed.b}"><output id="oB">${Ed.b}</output></div>
    <div class="slider"><label>التباين</label><input type="range" id="sC" min="-50" max="50" value="${Ed.c}"><output id="oC">${Ed.c}</output></div>`;
   $('#edTools').querySelectorAll('[data-f]').forEach(b=>{const t=LE.handle('filter',{data:sid.data,w:sid.width,h:sid.height,f:b.dataset.f,b:0,c:0});b.querySelector('canvas').getContext('2d').putImageData(toID(t),0,0);
     b.onclick=()=>{Ed.filter=b.dataset.f;$('#edTools').querySelectorAll('[data-f]').forEach(x=>x.classList.toggle('on',x===b));paintPrev()}});
-  $('#edTools').onclick=null;
+  $('#edTools').onclick=ev=>{const b=ev.target.closest('[data-a]');if(!b)return;if(b.dataset.a==='edges'){Ed.prevTag=null;showCrop()}if(b.dataset.a==='rot2'){rotateSrc();showAdjust()}};
   const sl=()=>{Ed.b=+$('#sB').value;Ed.c=+$('#sC').value;$('#oB').textContent=Ed.b;$('#oC').textContent=Ed.c;paintPrev()};
   $('#sB').oninput=sl;$('#sC').oninput=sl;
   await paintPrev();busy(false);
@@ -1726,11 +1744,14 @@ $('#edGo').onclick=async()=>{
     const full=toCanvas(toID(r));
     const res={src:full.toDataURL('image/jpeg',0.92),orig:Ed.orig,w:full.width,h:full.height,params:{quad:Ed.quad.map(q=>q.slice()),rot:Ed.rot,filter:Ed.filter,b:Ed.b,c:Ed.c}};
     full.width=full.height=0;Ed.prev=null;
-    busy(false);closeEditor();Ed.done&&Ed.done(res);
+    busy(false);closeEditor();const wasEdit=!!Ed.wasEdit;Ed.done&&Ed.done(res);
+    if(!wasEdit&&!window.__tipEdit){window.__tipEdit=1;setTimeout(()=>toast('لتعديل الحواف أو الفلتر لاحقاً: اضغط على الصورة ثم «تحرير»',3800),2900)}
   }catch(err){busy(false);toast('تعذّرت المعالجة، جرّب صورة أصغر')}
   finally{Ed.saving=false}
 };
 $('#edBack').onclick=()=>{if(Ed.phase==='adjust'){Ed.prevTag=null;showCrop()}else closeEditor()};
+$('#st1').onclick=()=>{if(Ed.phase==='adjust'&&!$('#edBusy').classList.contains('show')){Ed.prevTag=null;showCrop()}};
+$('#st2').onclick=()=>{if(Ed.phase==='crop'&&!$('#edBusy').classList.contains('show'))showAdjust()};
 window.addEventListener('resize',()=>{if(!$('#editor').classList.contains('show'))return;if(Ed.phase==='crop'){drawToStage(Ed.src);drawQuad()}else if(Ed.prev)paintPrev()});
 
 /* ---------- Pre-print checks ---------- */
@@ -1953,7 +1974,7 @@ function calibSheet(){
 /* ---------- Boot ---------- */
 /* ---------- التحديث التلقائي ----------
    عند فتح التطبيق أو الرجوع إليه نتحقق من رقم الإصدار المنشور؛ إن تغيّر نعيد التحميل (العمل محفوظ تلقائياً). */
-const APP_VERSION='2026.12.14-1500';
+const APP_VERSION='2026.12.25-1200';
 let lastVerCheck=0;
 function aboutHtml(){
   const ver=APP_VERSION.startsWith('__')?'':APP_VERSION;let src='',app='',why='',bundled=false;
