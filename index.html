@@ -100,6 +100,12 @@ main.desk{flex:1;overflow:auto;overscroll-behavior:contain;padding:20px 16px 170
 .ed-steps span{cursor:pointer}
 .brand>div{min-width:0}
 .pj-mi{overflow:hidden}.pj-mi img{width:100%;height:100%;object-fit:cover}
+.pj-bar{display:flex;align-items:center;gap:6px;margin-top:12px}
+.pj-bar button{display:inline-flex;align-items:center;gap:5px;padding:7px 11px;border-radius:999px;border:1px solid var(--line);font-size:13px;color:var(--ink-2);background:transparent}
+.pj-bar button .i{width:15px;height:15px}.pj-bar button.danger{background:#B23A2A;border-color:#B23A2A;color:#fff;font-weight:700}.pj-bar button:disabled{opacity:.45}
+.pj-ck{flex:none;width:22px;height:22px;border-radius:6px;border:2px solid var(--line-2);display:grid;place-items:center;color:#fff}
+.pj.picked{background:color-mix(in srgb,#B23A2A 9%,transparent)}.pj.picked .pj-ck{background:#B23A2A;border-color:#B23A2A}.pj-ck .i{width:15px;height:15px}
+.selmode .pj-more{display:none}
 .hint-pj{pointer-events:auto;display:inline-flex;align-items:center;gap:8px;margin-top:16px;padding:10px 16px;border-radius:999px;background:var(--raised,#fff);border:1px solid var(--line);color:var(--ink,#222);font:600 13px/1 var(--kufi,inherit);box-shadow:0 2px 8px rgba(0,0,0,.08)}
 .hint-pj .i{width:18px;height:18px}
 .pj-q{width:100%;margin-top:12px;height:42px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--raised);color:inherit;font:inherit}
@@ -591,7 +597,7 @@ function render(){
     const SA=area(true);
     pg.innerHTML=`<div class="safe" style="left:${SA.x0*S}px;top:${SA.y0*S}px;width:${SA.w*S}px;height:${SA.h*S}px"></div><div class="guide v"></div><div class="guide h"></div>`;
     const list=elsOn(pid);
-    if(!state.els.length&&i===0){pg.insertAdjacentHTML('beforeend',`<div class="hint"><div><strong>ورقتك جاهزة</strong>اضغط «إضافة» واختر المستمسك،<br>وسيُرشدك التطبيق خطوة بخطوة حتى الطباعة${projCount?`<button class="hint-pj" data-act="projs">${ic('folder')}المشاريع المحفوظة (${toArD(projCount)})</button>`:''}</div></div>`);const hb=pg.querySelector('[data-act="projs"]');if(hb)hb.onclick=ev=>{ev.stopPropagation();projectsSheet()}}
+    if(!state.els.length&&i===0){pg.insertAdjacentHTML('beforeend',`<div class="hint"><div><strong>ورقتك جاهزة</strong>اضغط «إضافة» واختر المستمسك،<br>وسيُرشدك التطبيق خطوة بخطوة حتى الطباعة${projCount?`<button class="hint-pj" data-act="projs">${ic('folder')}المشاريع المحفوظة (${toArD(projCount)})</button>`:''}</div></div>`);const hb=pg.querySelector('[data-act="projs"]');if(hb)hb.onclick=ev=>{ev.stopPropagation();projSel=null;projectsSheet()}}
     list.forEach(e=>pg.appendChild(elNode(e,flagged.has(e.id))));
     pg.addEventListener('pointerdown',ev=>{if(ev.target===pg||ev.target.classList.contains('hint')||ev.target.classList.contains('safe')){setActive(i);select(null)}});
     w.querySelector('[data-act="clear"]').onclick=()=>{if(!list.length)return;const ids=new Set(list.map(e=>e.id));state.els.forEach(e=>{if(e.link&&ids.has(e.link))e.link=null});state.els=state.els.filter(e=>!ids.has(e.id));sel=null;commit();render();toast('أُفرغ '+pageName(i))};
@@ -771,7 +777,7 @@ function initChrome(){
   $('#pageChip').onclick=addPageAct;$('#addPageBtn').onclick=addPageAct;
   $('#fab').onclick=addSheet;
   $('#printBtn').onclick=()=>printSheet();$('#pdfBtn').onclick=()=>printSheet();
-  $('#menuBtn').onclick=menuSheet;$('#projBtn').onclick=()=>projectsSheet();$('#saveBtn').onclick=saveNow;
+  $('#menuBtn').onclick=menuSheet;$('#projBtn').onclick=()=>{projSel=null;projectsSheet()};$('#saveBtn').onclick=saveNow;
   $('#scrim').onclick=closeSheet;$('#sheetClose').onclick=closeSheet;
   document.addEventListener('keydown',ev=>{
     if(ev.target.matches('input'))return;
@@ -974,7 +980,7 @@ function menuSheet(){
    <div class="group-t">المظهر</div><div class="seg"><button data-t="system" class="${th==='system'?'on':''}">تلقائي</button><button data-t="light" class="${th==='light'?'on':''}">فاتح</button><button data-t="dark" class="${th==='dark'?'on':''}">داكن</button></div>
    <p class="note">المعالجة كلها داخل جهازك، ولا تُرسل الصور إلى أي خادم.</p>${aboutHtml()}`,b=>{
     b.querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{ui.theme=x.dataset.t;applyTheme();saveSettings();menuSheet()});
-    $('#mCal').onclick=calibSheet;$('#mProjs').onclick=()=>projectsSheet();b.querySelectorAll('[data-pj]').forEach(x=>x.onclick=()=>{const [t,id]=x.dataset.pj.split(':');openProj(t,id)});$('#mExp').onclick=exportProject;$('#mImp').onclick=()=>{$('#projInput').value='';$('#projInput').click()};
+    $('#mCal').onclick=calibSheet;$('#mProjs').onclick=()=>{projSel=null;projectsSheet()};b.querySelectorAll('[data-pj]').forEach(x=>x.onclick=()=>{const [t,id]=x.dataset.pj.split(':');openProj(t,id)});$('#mExp').onclick=exportProject;$('#mImp').onclick=()=>{$('#projInput').value='';$('#projInput').click()};
     $('#mPriv').onclick=async()=>{ui.priv=!ui.priv;
       if(ui.priv){cancelSave();await saveSettings();let ok=true;if(curProj){ok=await DB.del('p:'+curProj);await dropProj(curProj);curProj=null}
         toast(DB.db&&ok?'جلسة خاصة: حُذفت نسخة هذا المشروع ولن يُحفظ شيء':'تعذّر حذف النسخة المحفوظة من الجهاز. امسح بيانات الموقع من إعدادات المتصفح',4000)}
@@ -1231,6 +1237,13 @@ function projSub(e){const t=PTYPES[e.type][0],n=e.n||0;
   if(e.type==='cert')return t+(n?'، '+cnt(n,'اسم واحد','اسمان','أسماء','اسماً'):'');
   if(e.type==='exam')return t+(e.sub?'، '+e.sub:'')+(n?'، '+cnt(n,'سؤال واحد','سؤالان','أسئلة','سؤالاً'):'');
   if(e.type==='doc')return e.sub||t;return t}
+let projSel=null;
+async function delProj(arr){const ex=new Set(arr.filter(e=>e.type==='exam').map(e=>e.id)),dc=new Set(arr.filter(e=>e.type==='doc').map(e=>e.id));
+  if(ex.size)await storeEdit('exam',l=>l.filter(y=>!ex.has(y.id)));if(dc.size)await storeEdit('doc',l=>l.filter(y=>!dc.has(y.id)));
+  for(const e of arr){if(e.type==='exam'||e.type==='doc')continue;
+    if(e.id===curProj){cancelSave();curProj=null;state=freshState(state.paper,state.land,state.mode);images=new Map();active=0;resetHistory();render();showSaveState();DB.del('curOpen')}
+    await DB.del('p:'+e.id);projIdx=projIdx.filter(x=>x.id!==e.id)}
+  await saveIdx();await extraItems();projCountSet();if(!state.els.length)render()}
 async function projectsSheet(){projShown=true;
   const all=[...projIdx,...await extraItems()].sort((a,b)=>(b.updated||0)-(a.updated||0));
   const has=k=>all.some(e=>e.type===k);
@@ -1241,12 +1254,20 @@ async function projectsSheet(){projShown=true;
     <button class="btn primary wide" id="pjNew" style="width:100%;height:46px">${ic('plus')}مشروع جديد</button>
     ${all.length>6?`<input id="pjQ" class="pj-q" placeholder="بحث بالاسم" value="${esc(projQ)}">`:''}
     ${chips.length>2?`<div class="pj-chips">${chips.map(k=>`<button data-f="${k}" class="${projFilter===k?'on':''}">${k==='all'?'الكل':PTYPES[k][0]}</button>`).join('')}</div>`:''}
-    <div class="pj-list">${list.length?list.map(e=>`<div class="pj${e.type==='sheet'&&e.id===curProj?' cur':''}"><button class="pj-main" data-open="${e.type}:${e.id}"><span class="pj-th">${e.thumb?`<img src="${e.thumb}" alt="">`:ic(PTYPES[e.type][1])}</span><span class="tx"><b>${esc(e.title)}</b><span>${esc(projSub(e))}</span><span class="pj-t">${e.type==='sheet'&&e.id===curProj?'مفتوح الآن، ':''}${ago(e.updated)}</span></span></button><button class="pj-more" data-more="${e.type}:${e.id}" aria-label="خيارات">⋯</button></div>`).join('')
+    ${list.length?(projSel?`<div class="pj-bar"><button id="pjAll">${list.every(e=>projSel.has(e.type+':'+e.id))?'إلغاء تحديد الكل':'تحديد الكل'}</button><button id="pjCancel">إلغاء</button><span style="flex:1"></span><button id="pjDelSel" class="danger"${projSel.size?'':' disabled'}>${ic('trash')}حذف المحدد (${toArD(projSel.size)})</button></div>`
+      :`<div class="pj-bar"><span style="flex:1"></span><button id="pjSelect">${ic('trash')}تحديد مشاريع للحذف</button></div>`):''}
+    <div class="pj-list${projSel?' selmode':''}">${list.length?list.map(e=>`<div class="pj${e.type==='sheet'&&e.id===curProj?' cur':''}${projSel&&projSel.has(e.type+':'+e.id)?' picked':''}"><button class="pj-main" data-open="${e.type}:${e.id}">${projSel?`<span class="pj-ck">${projSel.has(e.type+':'+e.id)?ic('check'):''}</span>`:''}<span class="pj-th">${e.thumb?`<img src="${e.thumb}" alt="">`:ic(PTYPES[e.type][1])}</span><span class="tx"><b>${esc(e.title)}</b><span>${esc(projSub(e))}</span><span class="pj-t">${e.type==='sheet'&&e.id===curProj?'مفتوح الآن، ':''}${ago(e.updated)}</span></span></button><button class="pj-more" data-more="${e.type}:${e.id}" aria-label="خيارات">⋯</button></div>`).join('')
       :`<p class="note" style="text-align:center;margin:26px 0">${all.length?'لا نتائج':'لا توجد مشاريع بعد.<br>أي عمل تبدؤه (مستمسكات، سيرة، شهادة، امتحان، عقد) سيظهر هنا تلقائياً باسمه.'}</p>`}</div>`,b=>{
     $('#pjNew').onclick=newProjectSheet;
     const q=$('#pjQ');if(q)q.oninput=()=>{projQ=q.value;const p=q.selectionStart;projectsSheet().then(()=>{const n=$('#pjQ');if(n){n.focus();n.selectionStart=n.selectionEnd=p}})};
     b.querySelectorAll('[data-f]').forEach(x=>x.onclick=()=>{projFilter=x.dataset.f;projectsSheet()});
-    b.querySelectorAll('[data-open]').forEach(x=>x.onclick=()=>{const [t,id]=x.dataset.open.split(':');openProj(t,id)});
+    b.querySelectorAll('[data-open]').forEach(x=>x.onclick=()=>{if(projSel){const k=x.dataset.open;projSel.has(k)?projSel.delete(k):projSel.add(k);projectsSheet();return}const [t,id]=x.dataset.open.split(':');openProj(t,id)});
+    const sb=$('#pjSelect');if(sb)sb.onclick=()=>{projSel=new Set();projectsSheet()};
+    const cb=$('#pjCancel');if(cb)cb.onclick=()=>{projSel=null;projectsSheet()};
+    const ab=$('#pjAll');if(ab)ab.onclick=()=>{const ks=list.map(e=>e.type+':'+e.id);if(ks.every(k=>projSel.has(k)))ks.forEach(k=>projSel.delete(k));else ks.forEach(k=>projSel.add(k));projectsSheet()};
+    const db=$('#pjDelSel');if(db)db.onclick=async()=>{const arr=all.filter(e=>projSel.has(e.type+':'+e.id));if(!arr.length)return;
+      if(!confirm(arr.length===1?'حذف «'+arr[0].title+'» نهائياً؟':'حذف '+cnt(arr.length,'مشروع','مشروعين','مشاريع','مشروعاً')+' نهائياً من هذا الجهاز؟ لا يمكن التراجع.'))return;
+      await delProj(arr);projSel=null;toast('حُذف '+cnt(arr.length,'المشروع','مشروعان','مشاريع','مشروعاً'));projectsSheet()};
     b.querySelectorAll('[data-more]').forEach(x=>x.onclick=()=>{const [t,id]=x.dataset.more.split(':');projActions(all.find(e=>e.id===id&&e.type===t))});
   });
 }
@@ -1307,9 +1328,7 @@ function projActions(e){if(!e)return;projShown=false;const esc=x=>String(x??'').
       else{if(e.id===curProj)await flushSave();const d=await DB.get('p:'+e.id);if(!d){toast('تعذّر النسخ');return}await DB.set('p:'+nid,d);const x=projIdx.find(y=>y.id===e.id);await touchProj({...x,id:nid,title:e.title+' (نسخة)',auto:false,created:Date.now()});const y=projIdx.find(z=>z.id===nid);if(y){y.title=e.title+' (نسخة)';y.auto=false;await saveIdx()}}
       toast('أُنشئت نسخة');projectsSheet()};
     $('#pjDel').onclick=async()=>{if(!confirm('حذف «'+e.title+'» نهائياً؟'))return;
-      if(e.type==='exam'||e.type==='doc')await storeEdit(e.type,l=>l.filter(y=>y.id!==e.id));
-      else{if(e.id===curProj){cancelSave();curProj=null;state=freshState(state.paper,state.land,state.mode);images=new Map();active=0;resetHistory();render();showSaveState();DB.del('curOpen')}await DB.del('p:'+e.id);await dropProj(e.id)}
-      toast('حُذف');projectsSheet()};
+      await delProj([e]);toast('حُذف');projectsSheet()};
   });
 }
 /* نقل البيانات القديمة (مشروع واحد + سيرة + شهادة) إلى «المشاريع المحفوظة» مرة واحدة */
@@ -1982,7 +2001,7 @@ function calibSheet(){
 /* ---------- Boot ---------- */
 /* ---------- التحديث التلقائي ----------
    عند فتح التطبيق أو الرجوع إليه نتحقق من رقم الإصدار المنشور؛ إن تغيّر نعيد التحميل (العمل محفوظ تلقائياً). */
-const APP_VERSION='2026.12.25-1300';
+const APP_VERSION='2026.12.25-1400';
 let lastVerCheck=0;
 function aboutHtml(){
   const ver=APP_VERSION.startsWith('__')?'':APP_VERSION;let src='',app='',why='',bundled=false;
